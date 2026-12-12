@@ -84,6 +84,7 @@ fn missing_executable(path: &Path) -> bool {
 #[derive(Default)]
 struct Catalog {
     apps: Vec<Application>,
+    link_args: Vec<u16>,
     excluded: Vec<PathBuf>,
     files: HashSet<String>,
     links: HashSet<(String, shell::Shortcut)>,
@@ -143,7 +144,7 @@ impl Catalog {
         let mut resolved = None;
         let mut aliases = Vec::new();
         if extension(&path) == "lnk"
-            && let Some(mut link) = shell::shortcut(&path)
+            && let Some(mut link) = shell::shortcut(&path, &mut self.link_args)
         {
             let dest = &link.destination;
             if self.excluded(dest) || missing_executable(dest) {
@@ -235,14 +236,14 @@ impl Catalog {
         })
     }
 
-    fn add_shell_apps(&mut self) -> windows::core::Result<()> {
+    fn add_shell_apps(&mut self, items: Vec<(String, String)>) {
         let mut ids = HashSet::new();
-        shell::apps_folder(|name, id| {
+        for (name, id) in items {
             let packaged = id.contains('!');
             if !ids.insert(id.to_lowercase())
                 || (!packaged && self.names.contains(&name.to_lowercase()))
             {
-                return;
+                continue;
             }
             self.names.insert(name.to_lowercase());
             let description = if packaged {
@@ -258,7 +259,7 @@ impl Catalog {
                 aliases: Vec::new(),
                 resolved: None,
             });
-        })
+        }
     }
 
     fn registry(&mut self, root: &Key, view: u32) {
@@ -365,21 +366,29 @@ pub fn discover() -> Result<Vec<Application>, String> {
             .collect(),
         ..Default::default()
     };
-    for (folder, recursive) in [
-        (FOLDERID_StartMenu, true),
-        (FOLDERID_CommonStartMenu, true),
-        (FOLDERID_Desktop, false),
-        (FOLDERID_PublicDesktop, false),
-    ] {
-        if let Some(path) = known_folder(&folder) {
-            catalog.scan(path, recursive);
+    // Enumerate the Apps folder while scanning shortcuts. Keep Shell objects
+    // on their own COM thread and merge only strings, after shortcut names win.
+    let shell_apps = std::thread::scope(|scope| {
+        let task = std::thread::Builder::new().spawn_scoped(scope, shell::apps_folder);
+        for (folder, recursive) in [
+            (FOLDERID_StartMenu, true),
+            (FOLDERID_CommonStartMenu, true),
+            (FOLDERID_Desktop, false),
+            (FOLDERID_PublicDesktop, false),
+        ] {
+            if let Some(path) = known_folder(&folder) {
+                catalog.scan(path, recursive);
+            }
         }
-    }
-    for path in config.indexed_directories {
-        catalog.scan(expand(&path), true);
-    }
-    // A broken shell extension must not discard the filesystem results.
-    let _ = catalog.add_shell_apps();
+        for path in config.indexed_directories {
+            catalog.scan(expand(&path), true);
+        }
+        match task {
+            Ok(handle) => handle.join().unwrap_or_default(),
+            Err(_) => shell::apps_folder(),
+        }
+    });
+    catalog.add_shell_apps(shell_apps);
     for (i, app) in catalog.apps.iter_mut().enumerate() {
         match app.name.as_str() {
             "Terminal" | "Windows Terminal" => {
@@ -510,6 +519,7 @@ mod tests {
         );
         assert!(!apps.is_empty());
         let mut index = Index::new(apps);
+        let loader = super::super::IconLoader::new(32).unwrap();
         for q in [
             "vsc",
             "chr",
@@ -527,7 +537,9 @@ mod tests {
             "Character Map",
             "Calculator",
         ] {
-            let hits = index.search(q);
+            index.search(q);
+            let mut hits = Vec::new();
+            index.page(0, 4, &mut hits);
             eprintln!(
                 "{q}: {:?}",
                 hits.iter()
@@ -540,7 +552,7 @@ mod tests {
                 eprintln!(
                     "top {:?} icon {}",
                     a.target,
-                    super::super::load_icon(&a.target).is_some()
+                    loader.load(&a.target).is_some()
                 );
             }
         }

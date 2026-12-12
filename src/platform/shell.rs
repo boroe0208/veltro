@@ -52,7 +52,7 @@ pub(super) struct Shortcut {
     pub directory: PathBuf,
 }
 
-pub(super) fn shortcut(path: &Path) -> Option<Shortcut> {
+pub(super) fn shortcut(path: &Path, args: &mut Vec<u16>) -> Option<Shortcut> {
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
         link.cast::<IPersistFile>()
@@ -67,8 +67,10 @@ pub(super) fn shortcut(path: &Path) -> Option<Shortcut> {
             return None;
         }
         let destination = PathBuf::from(String::from_utf16_lossy(&buffer[..end]));
-        let mut args = vec![0; 32768];
-        link.GetArguments(&mut args).ok()?;
+        // Reuse the full command-line buffer across the directory scan.
+        args.resize(32768, 0);
+        args[0] = 0;
+        link.GetArguments(args).ok()?;
         let arguments = String::from_utf16_lossy(&args[..args.iter().position(|&c| c == 0)?]);
         buffer.fill(0);
         link.GetWorkingDirectory(&mut buffer).ok()?;
@@ -83,7 +85,15 @@ pub(super) fn shortcut(path: &Path) -> Option<Shortcut> {
     }
 }
 
-pub(super) fn apps_folder(mut add: impl FnMut(String, String)) -> Result<()> {
+pub(super) fn apps_folder() -> Vec<(String, String)> {
+    let mut apps = Vec::new();
+    // Preserve entries already returned if a Shell extension fails partway.
+    let _ = enumerate_apps(&mut apps);
+    apps
+}
+
+fn enumerate_apps(apps: &mut Vec<(String, String)>) -> Result<()> {
+    let _com = Apartment::enter()?;
     unsafe {
         let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
@@ -100,7 +110,7 @@ pub(super) fn apps_folder(mut add: impl FnMut(String, String)) -> Result<()> {
             };
             let id = take_string(id);
             if !name.is_empty() && !id.is_empty() {
-                add(name, id);
+                apps.push((name, id));
             }
         }
     }

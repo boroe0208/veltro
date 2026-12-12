@@ -9,22 +9,51 @@ use windows::Win32::{
     },
 };
 
-/// GPUI's RenderImage consumes BGRA, matching a 32-bit top-down Windows DIB.
-pub fn load_icon(target: &Target) -> Option<RgbaImage> {
-    let _com = Apartment::enter().ok()?;
-    unsafe {
-        let factory: IShellItemImageFactory =
-            SHCreateItemFromParsingName(&parsing_name(target), None).ok()?;
-        let bitmap = factory
-            .GetImage(SIZE { cx: 48, cy: 48 }, SIIGBF_ICONONLY | SIIGBF_SCALEUP)
-            .ok()?;
-        let image = read_pixels(bitmap);
-        let _ = DeleteObject(bitmap.into());
-        image
+/// Share a COM apartment and device context within one background batch.
+pub struct IconLoader {
+    _com: Apartment,
+    dc: HDC,
+    size: SIZE,
+}
+
+impl IconLoader {
+    pub fn new(side: i32) -> Option<Self> {
+        let com = Apartment::enter().ok()?;
+        let dc = unsafe { CreateCompatibleDC(None) };
+        if dc.is_invalid() {
+            return None;
+        }
+        Some(Self {
+            _com: com,
+            dc,
+            size: SIZE { cx: side, cy: side },
+        })
+    }
+
+    pub fn load(&self, target: &Target) -> Option<RgbaImage> {
+        unsafe {
+            let factory: IShellItemImageFactory =
+                SHCreateItemFromParsingName(&parsing_name(target), None).ok()?;
+            let bitmap = factory
+                .GetImage(self.size, SIIGBF_ICONONLY | SIIGBF_SCALEUP)
+                .ok()?;
+            let image = read_pixels(self.dc, bitmap);
+            let _ = DeleteObject(bitmap.into());
+            image
+        }
     }
 }
 
-fn read_pixels(bitmap: HBITMAP) -> Option<RgbaImage> {
+impl Drop for IconLoader {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = DeleteDC(self.dc);
+        }
+    }
+}
+
+/// GPUI's RenderImage consumes BGRA, matching a 32-bit top-down Windows DIB.
+fn read_pixels(dc: HDC, bitmap: HBITMAP) -> Option<RgbaImage> {
     unsafe {
         let mut desc = BITMAP::default();
         if GetObjectW(
@@ -51,10 +80,6 @@ fn read_pixels(bitmap: HBITMAP) -> Option<RgbaImage> {
             ..Default::default()
         };
         let mut pixels = vec![0u8; (width * height * 4) as usize];
-        let dc = CreateCompatibleDC(None);
-        if dc.is_invalid() {
-            return None;
-        }
         let rows = GetDIBits(
             dc,
             bitmap,
@@ -64,7 +89,6 @@ fn read_pixels(bitmap: HBITMAP) -> Option<RgbaImage> {
             &mut info,
             DIB_RGB_COLORS,
         );
-        let _ = DeleteDC(dc);
         if rows != height {
             return None;
         }

@@ -145,6 +145,7 @@ impl Launcher {
 
     fn paint_input(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> Layout {
         let editor = &self.editor;
+        let p = self.palette();
         let style = window.text_style();
         let empty = editor.text.is_empty();
         let text: SharedString = if empty {
@@ -154,7 +155,7 @@ impl Launcher {
         };
         let mut run = style.to_run(text.len());
         if empty {
-            run.color = rgb(0x909bad).into();
+            run.color = rgb(p.muted).into();
         }
         let runs = if let Some(mark) = &editor.marked {
             let mut before = run.clone();
@@ -193,7 +194,10 @@ impl Launcher {
             scroll,
         };
         if !editor.selection().is_empty() {
-            window.paint_quad(fill(layout.rect(editor.selection()), rgba(0x508aca99)));
+            window.paint_quad(fill(
+                layout.rect(editor.selection()),
+                rgba((p.accent << 8) | 0x55),
+            ));
         }
         let origin = point(bounds.left() - scroll, bounds.top());
         let _ = layout.line.paint(
@@ -214,7 +218,7 @@ impl Launcher {
                     point(origin.x + caret, origin.y + px(3.)),
                     size(px(2.), bounds.size.height - px(6.)),
                 ),
-                rgb(0x8dccff),
+                rgb(p.accent),
             ));
         }
         layout

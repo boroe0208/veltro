@@ -30,15 +30,18 @@ pub fn run() -> gpui::Result<()> {
 }
 
 async fn open(cx: &mut AsyncApp) -> gpui::Result<()> {
+    // Use the saved width for GPUI’s initial placement and the first native resize.
+    let saved = cx.background_spawn(async { ui::Appearance::load() }).await;
+    let width = saved.as_ref().copied().unwrap_or_default().width;
     let bounds =
-        cx.update(|cx| Bounds::centered(None, size(px(ui::WIDTH), px(ui::COMPACT_HEIGHT)), cx));
+        cx.update(|cx| Bounds::centered(None, size(px(width as f32), px(ui::COMPACT_HEIGHT)), cx));
     let handle = cx
         .open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: None,
                 kind: WindowKind::PopUp,
-                window_background: WindowBackgroundAppearance::Transparent,
+                window_background: WindowBackgroundAppearance::Opaque,
                 is_movable: false,
                 is_resizable: false,
                 is_minimizable: false,
@@ -46,9 +49,9 @@ async fn open(cx: &mut AsyncApp) -> gpui::Result<()> {
                 show: false,
                 ..Default::default()
             },
-            |window, cx| {
+            move |window, cx| {
                 window.set_window_title("WinLaunch");
-                cx.new(|cx| Launcher::new(window, cx))
+                cx.new(|cx| Launcher::new(window, cx, saved))
             },
         )
         .await?;

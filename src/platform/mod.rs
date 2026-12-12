@@ -1,29 +1,32 @@
 pub mod applications;
 mod icons;
 pub mod shell;
-pub use icons::load_icon;
+pub use icons::IconLoader;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::{
     Win32::{
         Foundation::{
             CloseHandle, ERROR_ALREADY_EXISTS, ERROR_HOTKEY_ALREADY_REGISTERED, GetLastError,
-            HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM,
+            HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
         },
         Graphics::Gdi::{
-            GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+            ClientToScreen, CreateRoundRectRgn, DeleteObject, GetMonitorInfoW,
+            MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, SetWindowRgn,
         },
         System::Threading::CreateMutexW,
         UI::{
+            HiDpi::GetDpiForWindow,
             Input::KeyboardAndMouse::{
                 MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey, SetFocus, UnregisterHotKey,
                 VK_SPACE,
             },
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
-                GetForegroundWindow, GetWindowRect, HWND_TOPMOST, IsWindowVisible, MB_ICONERROR,
-                MB_ICONINFORMATION, MB_OK, MessageBoxW, SW_HIDE, SW_SHOW, SWP_NOACTIVATE,
-                SWP_NOSIZE, SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync,
-                WM_HOTKEY, WM_NCDESTROY,
+                GetClientRect, GetForegroundWindow, GetWindowRect, HWND_TOPMOST, IsWindowVisible,
+                MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MessageBoxW, SW_HIDE, SW_SHOW,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowPos,
+                ShowWindow, ShowWindowAsync, WINDOWPOS, WM_DPICHANGED, WM_HOTKEY, WM_NCDESTROY,
+                WM_SIZE, WM_WINDOWPOSCHANGING,
             },
         },
     },
@@ -48,6 +51,12 @@ impl Drop for Instance {
             let _ = CloseHandle(self.0);
         }
     }
+}
+
+pub fn appearance_path() -> std::io::Result<std::path::PathBuf> {
+    shell::known_folder(&windows::Win32::UI::Shell::FOLDERID_RoamingAppData)
+        .map(|root| root.join("WinLaunch/appearance.toml"))
+        .ok_or_else(|| std::io::Error::other("Could not locate AppData"))
 }
 
 pub fn alert(message: &str) {
@@ -104,6 +113,7 @@ pub fn install_hotkey(window: &impl HasWindowHandle) -> std::io::Result<Hotkey> 
         if !SetWindowSubclass(hwnd, Some(messages), HOTKEY as usize, 0).as_bool() {
             return Err(std::io::Error::other("Could not attach the hotkey handler"));
         }
+        clip_popup(hwnd);
         let register =
             |mods| RegisterHotKey(Some(hwnd), HOTKEY, mods | MOD_NOREPEAT, VK_SPACE.0.into());
         match register(MOD_ALT) {
@@ -145,21 +155,90 @@ unsafe extern "system" fn messages(
             let _ = UnregisterHotKey(Some(hwnd), HOTKEY);
             let _ = RemoveWindowSubclass(hwnd, Some(messages), id);
         }
-        DefSubclassProc(hwnd, message, wp, lp)
+        if message == WM_WINDOWPOSCHANGING && IsWindowVisible(hwnd).as_bool() {
+            // GPUI resizes with SWP_NOMOVE. Center a width change in the same
+            // native operation, leaving the search bar at its existing height.
+            let pos = &mut *(lp.0 as *mut WINDOWPOS);
+            let mut rect = RECT::default();
+            if pos.flags.contains(SWP_NOMOVE)
+                && !pos.flags.contains(SWP_NOSIZE)
+                && GetWindowRect(hwnd, &mut rect).is_ok()
+                && pos.cx != rect.right - rect.left
+                && let Some(work) = work_area(hwnd)
+            {
+                pos.x = work.left + (work.right - work.left - pos.cx) / 2;
+                pos.y = rect.top;
+                pos.flags &= !SWP_NOMOVE;
+            }
+        }
+        let result = DefSubclassProc(hwnd, message, wp, lp);
+        if matches!(message, WM_SIZE | WM_DPICHANGED) {
+            clip_popup(hwnd);
+        }
+        result
     }
 }
 
-fn position(hwnd: HWND) {
+fn clip_popup(hwnd: HWND) {
+    // GPUI's client area can be inset from the native frame. Window regions
+    // use physical pixels relative to the outer window, including that frame.
     unsafe {
-        let monitor = MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONEAREST);
+        let mut outer = RECT::default();
+        let mut client = RECT::default();
+        let mut origin = POINT::default();
+        if GetWindowRect(hwnd, &mut outer).is_err()
+            || GetClientRect(hwnd, &mut client).is_err()
+            || !ClientToScreen(hwnd, &mut origin).as_bool()
+            || client.right <= 0
+            || client.bottom <= 0
+        {
+            return;
+        }
+        let x = origin.x - outer.left;
+        let y = origin.y - outer.top;
+        let diameter = ((30 * GetDpiForWindow(hwnd) + 48) / 96) as i32;
+        let region = CreateRoundRectRgn(
+            x,
+            y,
+            x + client.right + 1,
+            y + client.bottom + 1,
+            diameter,
+            diameter,
+        );
+        // Windows takes ownership only if the region was applied.
+        if !region.is_invalid() && SetWindowRgn(hwnd, Some(region), true) == 0 {
+            let _ = DeleteObject(region.into());
+        }
+    }
+}
+
+fn work_area(hwnd: HWND) -> Option<RECT> {
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         let mut info = MONITORINFO {
             cbSize: size_of::<MONITORINFO>() as u32,
             ..Default::default()
         };
-        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+        GetMonitorInfoW(monitor, &mut info)
+            .as_bool()
+            .then_some(info.rcWork)
+    }
+}
+
+pub fn available_width(window: &impl HasWindowHandle) -> Option<usize> {
+    let hwnd = hwnd(window)?;
+    let work = work_area(hwnd)?;
+    let dpi = unsafe { GetDpiForWindow(hwnd) };
+    // Reserve a small margin on either side, in logical pixels.
+    let width = ((work.right - work.left) as usize * 96).checked_div(dpi as usize)?;
+    Some(width.saturating_sub(32).max(1))
+}
+
+fn position(hwnd: HWND) {
+    unsafe {
+        let Some(work) = work_area(GetForegroundWindow()) else {
             return;
-        }
-        let work = info.rcWork;
+        };
         // GPUI owns client sizing and handles WM_DPICHANGED synchronously.
         // Recenter once if moving between displays changed the outer size.
         let mut rect = RECT::default();

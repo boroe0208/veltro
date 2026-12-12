@@ -18,7 +18,7 @@ Choose **WinLaunch** if you want a dedicated app picker and are comfortable buil
 | Find applications | Fuzzy search by name, initials or alias | Application search with fuzzy matching |
 | Find files and folders | Searches app entries in indexed folders only | File and content search via Windows Search or Everything |
 | Other lookups | Application launching only | Calculator, web search, bookmarks and system commands |
-| Customization | Include or exclude folders in a TOML file | Settings UI, themes and a plugin store |
+| Customization | Four themes, compact rows, visible result limit and folder rules | Settings UI, themes and a plugin store |
 | Windows interface | Rust, GPUI and Direct3D 11 | C#, .NET and WPF |
 | Getting started | Build from source | Installer, portable ZIP or package manager |
 
@@ -37,13 +37,14 @@ cargo build --release --locked
 .\target\release\winlaunch.exe
 ```
 
-WinLaunch starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, `np` for Notepad or `chr` for Chrome if installed. Use the arrow keys to move through the matches. The window shows up to seven at a time. Press **Enter** to open an app or **Esc** to dismiss the window.
+WinLaunch starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, `np` for Notepad or `chr` for Chrome if installed. Use the arrow keys to move through the matches. By default the window shows up to seven at a time. Press **Enter** to open an app or **Esc** to dismiss the window.
 
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
 | Alt+Space | Show or hide WinLaunch |
+| Ctrl+Comma | Open appearance settings |
 | Esc | Clear the query and hide the window |
 | ↑ / ↓ | Select the previous or next match |
 | Tab | Complete the selected name |
@@ -54,6 +55,14 @@ WinLaunch starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, 
 | Ctrl+A / C / X / V | Select all, copy, cut or paste |
 | Ctrl+Left / Right / Backspace | Move or delete by word |
 | Ctrl+Q | Quit WinLaunch while the window is open |
+
+## Appearance
+
+Open WinLaunch and press **Ctrl+,** to reveal Settings. Choose Graphite, Midnight, Forest or Daylight to preview its colors. You can show 3–8 results at a time and turn on compact rows to hide paths and descriptions.
+
+**Launcher width** adjusts the centered popup from 520 to 1,000 logical pixels in steps of 20. The default is 680. Use the − and + buttons or the left and right arrow keys to preview the width. If the popup would be too wide for the current monitor, WinLaunch fits it to the available space and keeps your preferred width for larger displays.
+
+Click a control or use **↑ / ↓** to move between settings and **← / →** to change them. **Enter** saves your choices. **Esc** cancels and returns to your search. Appearance settings live in `%APPDATA%\WinLaunch\appearance.toml`, separate from your indexed folders.
 
 ## Finding your apps
 
@@ -72,12 +81,12 @@ Extra folders are scanned recursively for `.exe`, `.lnk`, `.appref-ms` and `.url
 
 ## Search performance
 
-On one Windows 11 x64 machine, a release build averaged **1.35 ms** per `vsc` search over 20 runs against 10,000 synthetic names. This measures ranking and highlighting up to seven matches. It excludes startup, window activation, rendering and icon loading. We haven’t benchmarked Flow Launcher, so there’s no head-to-head speed claim.
+On a Windows 11 PC with a Ryzen 7 7800X3D, the release build took **0.30 ms per query** in a mixed search workload over 10,000 synthetic app names. A separate stress test where all 10,000 names matched `vsc` took **1.68 ms per query**. Both figures are medians across seven runs and include ranking and highlighting up to seven results. These measurements exclude window activation, rendering and icon loading.
 
-To reproduce the [search benchmark](https://github.com/boroe0208/winlaunch/blob/main/src/search.rs), run this command from the project root.
+Run the [search benchmarks](https://github.com/boroe0208/winlaunch/blob/main/src/search.rs) from the project root. The mixed test reports the median of 11 passes over 20 queries. The stress test averages 20 searches for each query.
 
 ```powershell
-cargo test --release --locked --bin winlaunch ten_thousand_entries -- --ignored --nocapture
+cargo test --release --locked --bin winlaunch ten_thousand_entries -- --ignored --nocapture --test-threads=1
 ```
 
 ## Development
