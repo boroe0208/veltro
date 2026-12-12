@@ -1,5 +1,7 @@
 # WinLaunch
 
+[![Windows build and tests](https://github.com/boroe0208/winlaunch/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/boroe0208/winlaunch/actions/workflows/windows.yml) · [MIT license](https://github.com/boroe0208/winlaunch/blob/main/LICENSE) · [Contribute](https://github.com/boroe0208/winlaunch/blob/main/CONTRIBUTING.md)
+
 Open Windows apps from the keyboard. Press **Alt+Space**, type a few letters like `vsc` for Visual Studio Code, and press **Enter**.
 
 ![WinLaunch on Windows showing Terminal selected after typing “terminal”, with the Alt and Space shortcut above the search box](assets/winlaunch.png)
@@ -18,7 +20,7 @@ Choose **WinLaunch** if you want a dedicated app picker and are comfortable buil
 | Find applications | Fuzzy search by name, initials or alias | Application search with fuzzy matching |
 | Find files and folders | Searches app entries in indexed folders only | File and content search via Windows Search or Everything |
 | Other lookups | Application launching only | Calculator, web search, bookmarks and system commands |
-| Customization | Four themes, compact rows, visible result limit and folder rules | Settings UI, themes and a plugin store |
+| Customization | Four themes, window width, compact rows, visible result limit and folder rules | Settings UI, themes and a plugin store |
 | Windows interface | Rust, GPUI and Direct3D 11 | C#, .NET and WPF |
 | Getting started | Build from source | Installer, portable ZIP or package manager |
 
@@ -89,19 +91,22 @@ Run the [search benchmarks](https://github.com/boroe0208/winlaunch/blob/main/src
 cargo test --release --locked --bin winlaunch ten_thousand_entries -- --ignored --nocapture --test-threads=1
 ```
 
-## Development
+## Get involved
 
-- `src/app.rs` starts GPUI and creates one reusable hidden window.
-- `src/platform/` handles Windows hotkeys, window placement, app discovery, Shell activation and icons.
-- `src/ui/` contains the results list, keyboard handling, Unicode editor and GPUI text input bridge.
-- `src/search.rs` ranks names and aliases with nucleo-matcher independently of GPUI.
+Found a missing app or a surprising search result? [Report a bug or suggest a feature](https://github.com/boroe0208/winlaunch/issues/new/choose). Example queries, documentation fixes and pull requests are welcome.
 
-Run the checks on Windows with the MSVC toolchain.
+The [contributor guide](https://github.com/boroe0208/winlaunch/blob/main/CONTRIBUTING.md) maps the source files and walks through the Windows checks. Please follow the [community guidelines](https://github.com/boroe0208/winlaunch/blob/main/CODE_OF_CONDUCT.md) and [report security issues privately](https://github.com/boroe0208/winlaunch/security/advisories/new).
+
+## License and dependencies
+
+WinLaunch is available under the [MIT license](https://github.com/boroe0208/winlaunch/blob/main/LICENSE). You can use, modify and distribute the code, including commercially, as long as you preserve the copyright and license notices.
+
+Dependencies keep their own licenses, including [GPUI](https://crates.io/crates/gpui) (Apache-2.0) and [nucleo-matcher](https://crates.io/crates/nucleo-matcher) (MPL-2.0). Third-party names and icons in screenshots belong to their respective owners.
+
+The [manifest](https://github.com/boroe0208/winlaunch/blob/main/Cargo.toml) lists direct dependencies. To see the versions and declared licenses of all packages resolved for Windows from the [lockfile](https://github.com/boroe0208/winlaunch/blob/main/Cargo.lock), run this in PowerShell.
 
 ```powershell
-cargo fmt --all -- --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc |
+    ConvertFrom-Json | Select-Object -ExpandProperty packages |
+    Sort-Object name, version | Format-Table name, version, license
 ```
-
-When working from WSL, use Windows Cargo in a Windows filesystem checkout for native testing. Hotkeys, focus, IME input and Direct3D rendering need a Windows desktop to verify. The optional ignored inventory test prints local application paths. Review its output before sharing it.

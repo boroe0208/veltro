@@ -2,6 +2,10 @@
 name = "winlaunch"
 version = "0.1.0"
 edition = "2024"
+description = "A keyboard-first application launcher for Windows 10 and 11, built with Rust and GPUI"
+license = "MIT"
+repository = "https://github.com/boroe0208/winlaunch"
+homepage = "https://boroe0208.github.io/winlaunch/"
 publish = false
 
 [target.'cfg(windows)'.dependencies]

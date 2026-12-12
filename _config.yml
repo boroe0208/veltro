@@ -4,5 +4,9 @@ theme: jekyll-theme-primer
 exclude:
   - Cargo.lock
   - Cargo.toml
+  - CODE_OF_CONDUCT.md
+  - CONTRIBUTING.md
+  - LICENSE
+  - SECURITY.md
   - src
   - target

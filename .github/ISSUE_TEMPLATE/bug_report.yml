@@ -1,0 +1,25 @@
+name: Bug report
+description: Report unexpected launcher behavior or a missing app.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Replace personal paths, queries and account names with examples.
+        For security issues, [report privately](https://github.com/boroe0208/winlaunch/security/advisories/new).
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+      placeholder: I typed “wt” and expected Windows Terminal to appear.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Include the keys you pressed. For a missing app, mention where its shortcut or executable lives.
+  - type: input
+    id: environment
+    attributes:
+      label: Windows version and WinLaunch build
+      description: Include a commit or build date if known.
