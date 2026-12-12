@@ -1,0 +1,67 @@
+use std::rc::Rc;
+
+use gpui::{
+    AppContext, Application, AsyncApp, Bounds, WindowBackgroundAppearance, WindowBounds,
+    WindowKind, WindowOptions, px, size,
+};
+use gpui_platform_windows::WindowsPlatform;
+
+use crate::{
+    platform,
+    ui::{self, Launcher},
+};
+
+pub fn run() -> gpui::Result<()> {
+    let Some(_instance) = platform::Instance::acquire()? else {
+        return Ok(());
+    };
+    let platform = Rc::new(WindowsPlatform::new(false)?);
+    Application::with_platform(platform).run(|cx| {
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+        cx.spawn(async move |cx| {
+            if let Err(error) = open(cx).await {
+                platform::alert(&format!("Could not open WinLaunch.\n\n{error:#}"));
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
+    });
+    Ok(())
+}
+
+async fn open(cx: &mut AsyncApp) -> gpui::Result<()> {
+    let bounds =
+        cx.update(|cx| Bounds::centered(None, size(px(ui::WIDTH), px(ui::COMPACT_HEIGHT)), cx));
+    let handle = cx
+        .open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: None,
+                kind: WindowKind::PopUp,
+                window_background: WindowBackgroundAppearance::Transparent,
+                is_movable: false,
+                is_resizable: false,
+                is_minimizable: false,
+                focus: false,
+                show: false,
+                ..Default::default()
+            },
+            |window, cx| {
+                window.set_window_title("WinLaunch");
+                cx.new(|cx| Launcher::new(window, cx))
+            },
+        )
+        .await?;
+
+    let hotkey = handle.update(cx, |_, window, _| {
+        // The Windows backend defers a hidden window's initial placement
+        // until GPUI activation. Our hotkey shows it directly through Win32.
+        window.resize(bounds.size);
+        platform::install_hotkey(window)
+    })??;
+    if matches!(hotkey, platform::Hotkey::Fallback) {
+        platform::fallback_notice();
+    }
+
+    Ok(())
+}
