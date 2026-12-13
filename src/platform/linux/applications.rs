@@ -47,21 +47,21 @@ fn expand(s: &str) -> PathBuf {
 }
 
 #[derive(Default)]
-pub(super) struct DesktopEntry {
-    pub name: String,
-    pub comment: String,
-    pub generic_name: String,
-    pub exec: String,
-    pub icon: String,
-    pub path: Option<String>,
-    pub keywords: Vec<String>,
+pub(super) struct DesktopEntry<'a> {
+    name: &'a str,
+    comment: &'a str,
+    generic_name: &'a str,
+    pub exec: &'a str,
+    pub icon: &'a str,
+    pub path: Option<&'a str>,
+    keywords: &'a str,
     pub terminal: bool,
-    pub no_display: bool,
-    pub hidden: bool,
-    pub entry_type: String,
+    no_display: bool,
+    hidden: bool,
+    entry_type: &'a str,
 }
 
-pub(super) fn parse_desktop_entry(text: &str) -> Option<DesktopEntry> {
+pub(super) fn parse_desktop_entry(text: &str) -> Option<DesktopEntry<'_>> {
     let mut entry = DesktopEntry::default();
     let mut in_section = false;
     for raw in text.lines() {
@@ -85,21 +85,14 @@ pub(super) fn parse_desktop_entry(text: &str) -> Option<DesktopEntry> {
         let key = key.trim();
         let value = value.trim();
         match key {
-            "Type" => entry.entry_type = value.to_string(),
-            "Name" => entry.name = value.to_string(),
-            "Comment" => entry.comment = value.to_string(),
-            "GenericName" => entry.generic_name = value.to_string(),
-            "Exec" => entry.exec = value.to_string(),
-            "Icon" => entry.icon = value.to_string(),
-            "Path" if !value.is_empty() => entry.path = Some(value.to_string()),
-            "Keywords" => {
-                entry.keywords = value
-                    .split(';')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(String::from)
-                    .collect();
-            }
+            "Type" => entry.entry_type = value,
+            "Name" => entry.name = value,
+            "Comment" => entry.comment = value,
+            "GenericName" => entry.generic_name = value,
+            "Exec" => entry.exec = value,
+            "Icon" => entry.icon = value,
+            "Path" if !value.is_empty() => entry.path = Some(value),
+            "Keywords" => entry.keywords = value,
             "Terminal" => entry.terminal = value.eq_ignore_ascii_case("true"),
             "NoDisplay" => entry.no_display = value.eq_ignore_ascii_case("true"),
             "Hidden" => entry.hidden = value.eq_ignore_ascii_case("true"),
@@ -110,6 +103,15 @@ pub(super) fn parse_desktop_entry(text: &str) -> Option<DesktopEntry> {
         return None;
     }
     Some(entry)
+}
+
+fn parse_keywords(value: &str) -> Vec<String> {
+    value
+        .split(';')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 fn xdg_application_dirs() -> Vec<PathBuf> {
@@ -154,10 +156,11 @@ fn collect_desktop_files(dir: &Path, excluded: &[PathBuf], depth: usize, out: &m
         if is_excluded(&path, excluded) {
             continue;
         }
-        let Ok(meta) = fs::symlink_metadata(&path) else {
+        // Use d_type from getdents64 without an extra lstat() per desktop file.
+        let Ok(file_type) = entry.file_type() else {
             continue;
         };
-        if meta.is_dir() {
+        if file_type.is_dir() {
             collect_desktop_files(&path, excluded, depth + 1, out);
         } else if path
             .extension()
@@ -242,9 +245,9 @@ pub fn discover() -> Result<Vec<Application>, String> {
             if !seen_names.insert(key) {
                 continue;
             }
-            let mut aliases = entry.keywords;
+            let mut aliases = parse_keywords(entry.keywords);
             if !entry.generic_name.is_empty() {
-                aliases.push(entry.generic_name.clone());
+                aliases.push(entry.generic_name.to_string());
             }
             if let Some(cmd) = entry.exec.split_whitespace().next() {
                 let bin = Path::new(cmd.trim_matches('"'))
@@ -256,16 +259,15 @@ pub fn discover() -> Result<Vec<Application>, String> {
                 }
             }
             let description = if !entry.comment.is_empty() {
-                entry.comment
+                entry.comment.to_string()
             } else {
-                entry.generic_name
+                entry.generic_name.to_string()
             };
             apps.push(Application {
-                name: entry.name,
-                target: Target::File(path.clone()),
+                name: entry.name.to_string(),
+                target: Target::File(path),
                 description,
                 aliases,
-                resolved: Some(path),
             });
         }
     }
@@ -296,11 +298,10 @@ pub fn discover() -> Result<Vec<Application>, String> {
                     continue;
                 }
                 apps.push(Application {
-                    name: entry.name,
-                    target: Target::File(path.clone()),
-                    description: entry.comment,
-                    aliases: entry.keywords,
-                    resolved: Some(path),
+                    name: entry.name.to_string(),
+                    target: Target::File(path),
+                    description: entry.comment.to_string(),
+                    aliases: parse_keywords(entry.keywords),
                 });
             } else if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
                 if !seen_names.insert(stem.to_lowercase()) {
@@ -308,10 +309,9 @@ pub fn discover() -> Result<Vec<Application>, String> {
                 }
                 apps.push(Application {
                     name: stem.to_string(),
-                    target: Target::File(path.clone()),
+                    target: Target::File(path),
                     description: String::new(),
                     aliases: Vec::new(),
-                    resolved: Some(path),
                 });
             }
         }
@@ -346,7 +346,10 @@ Exec=/usr/share/code/code --new-window %F
         assert_eq!(entry.comment, "Code Editing. Redefined.");
         assert_eq!(entry.exec, "/usr/share/code/code %F");
         assert_eq!(entry.icon, "vscode");
-        assert_eq!(entry.keywords, vec!["vscode", "editor", "ide"]);
+        assert_eq!(
+            parse_keywords(entry.keywords),
+            vec!["vscode", "editor", "ide"]
+        );
         assert!(!entry.no_display);
         assert!(!entry.hidden);
     }

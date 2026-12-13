@@ -1,5 +1,5 @@
 use super::{
-    DEFAULT_WIDTH, Launcher,
+    DEFAULT_WIDTH, Launcher, help,
     theme::{Palette, Theme},
 };
 use gpui::{Context, FontWeight, Keystroke, Window, div, prelude::*, px, rgb};
@@ -11,7 +11,7 @@ const MAX: usize = 8;
 const MIN_WIDTH: usize = 520;
 const MAX_WIDTH: usize = 1000;
 const WIDTH_STEP: usize = 20;
-pub(super) const HEIGHT: f32 = 410.;
+pub(super) const HEIGHT: f32 = 402.;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(default)]
@@ -20,6 +20,7 @@ pub(crate) struct Appearance {
     pub width: usize,
     pub(super) visible: usize,
     pub(super) compact: bool,
+    pub(super) clipboard_history: bool,
 }
 
 impl Default for Appearance {
@@ -29,6 +30,7 @@ impl Default for Appearance {
             width: DEFAULT_WIDTH,
             visible: 7,
             compact: false,
+            clipboard_history: false,
         }
     }
 }
@@ -70,6 +72,7 @@ enum Row {
     Width,
     Limit,
     Compact,
+    Clipboard,
 }
 
 impl Row {
@@ -77,8 +80,9 @@ impl Row {
         match (self, forward) {
             (Self::Theme, true) | (Self::Limit, false) => Self::Width,
             (Self::Width, true) | (Self::Compact, false) => Self::Limit,
-            (Self::Limit, true) | (Self::Theme, false) => Self::Compact,
-            (Self::Compact, true) | (Self::Width, false) => Self::Theme,
+            (Self::Limit, true) | (Self::Clipboard, false) => Self::Compact,
+            (Self::Compact, true) | (Self::Theme, false) => Self::Clipboard,
+            (Self::Clipboard, true) | (Self::Width, false) => Self::Theme,
         }
     }
 }
@@ -86,6 +90,7 @@ impl Row {
 pub(super) struct Settings {
     draft: Appearance,
     row: Row,
+    keybinds: bool,
 }
 
 impl Settings {
@@ -116,6 +121,7 @@ impl Settings {
                 };
             }
             Row::Compact => self.draft.compact = !self.draft.compact,
+            Row::Clipboard => self.draft.clipboard_history = !self.draft.clipboard_history,
         }
     }
 }
@@ -131,23 +137,35 @@ impl Launcher {
 
     fn apply_appearance(&mut self, saved: Appearance, window: &mut Window, cx: &mut Context<Self>) {
         let resized = self.appearance.visible != saved.visible;
+        let history_changed = self.appearance.clipboard_history != saved.clipboard_history;
         self.appearance = saved;
-        if resized {
+        if history_changed {
+            self.changed(window, cx);
+        } else if resized {
             // Keep the selected result in view even when shrinking a scrolled page.
             self.first = self
                 .first
-                .min(self.index.match_count().saturating_sub(saved.visible))
+                .min(self.match_count().saturating_sub(saved.visible))
                 .max((self.selected + 1).saturating_sub(saved.visible));
             self.prepare_page(window, cx);
         }
     }
 
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings_row(Row::Theme, window, cx);
+    }
+
+    pub(super) fn open_clipboard_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings_row(Row::Clipboard, window, cx);
+    }
+
+    fn open_settings_row(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
         self.dragging = false;
         self.layout = None;
         self.settings = Some(Settings {
             draft: self.appearance,
-            row: Row::Theme,
+            row,
+            keybinds: false,
         });
         self.resize(window);
         cx.notify();
@@ -213,6 +231,8 @@ impl Launcher {
         match (key.modifiers.control, key.key.as_str()) {
             (_, "escape") | (true, ",") if !self.saving => self.back(window, cx),
             (false, "enter") => self.save_settings(window, cx),
+            (true, "tab") => self.change(window, cx, |s| s.keybinds = !s.keybinds),
+            _ if self.settings.as_ref().is_some_and(|s| s.keybinds) => {}
             (false, "up" | "down" | "tab") => self.change(window, cx, |s| {
                 s.row = s
                     .row
@@ -244,7 +264,7 @@ impl Launcher {
                 .flex()
                 .flex_col()
                 .gap(px(7.))
-                .h(px(74.))
+                .h(px(68.))
                 .px(px(11.))
                 .justify_center()
                 .rounded(px(10.))
@@ -284,7 +304,7 @@ impl Launcher {
                                 div()
                                     .font_family("Segoe MDL2 Assets")
                                     .text_color(rgb(c.accent))
-                                    .child("\u{e73e}"),
+                                    .child(if cfg!(windows) { "\u{e73e}" } else { "✓" }),
                             )
                         }),
                 )
@@ -330,26 +350,123 @@ impl Launcher {
         };
         let row = |which| {
             div()
-                .h(px(56.))
+                .h(px(46.))
                 .flex()
                 .items_center()
                 .justify_between()
+                .gap(px(10.))
                 .rounded(px(9.))
                 .px(px(12.))
                 .when(panel.row == which, |d| d.bg(rgb(p.selected)))
         };
+        let toggle = |which, id: &'static str, name, hint: &'static str, enabled: bool| {
+            row(which)
+                .id(id)
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(p.hover)))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.change(window, cx, |s| {
+                        s.row = which;
+                        s.adjust(true);
+                    })
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(12.))
+                        .child(div().flex_shrink_0().child(label(which, name)))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(13.))
+                                .text_color(rgb(p.muted))
+                                .child(hint),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .flex_shrink_0()
+                        .w(px(40.))
+                        .h(px(23.))
+                        .px(px(4.))
+                        .rounded_full()
+                        .bg(rgb(if enabled { p.accent } else { p.border }))
+                        .when(enabled, |d| d.justify_end())
+                        .child(div().size(px(15.)).rounded_full().bg(rgb(if enabled {
+                            p.background
+                        } else {
+                            p.text
+                        }))),
+                )
+        };
+        let keybind_cell = |shortcut: &'static str, action: &'static str| {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .flex_1()
+                .min_w_0()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .px(px(5.))
+                        .py(px(1.))
+                        .rounded(px(4.))
+                        .bg(rgb(p.hover))
+                        .border_1()
+                        .border_color(rgb(p.border))
+                        .text_size(px(12.))
+                        .text_color(rgb(p.text))
+                        .child(shortcut),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(rgb(p.muted))
+                        .child(action),
+                )
+        };
+        let tab = |title: &'static str, keybinds| {
+            let active = panel.keybinds == keybinds;
+            div()
+                .id(title)
+                .px(px(11.))
+                .py(px(6.))
+                .rounded(px(6.))
+                .text_size(px(13.))
+                .text_color(rgb(if active { p.accent } else { p.muted }))
+                .cursor_pointer()
+                .when(active, |d| d.bg(rgb(p.selected)))
+                .when(!active, |d| d.hover(|s| s.bg(rgb(p.hover))))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.change(window, cx, |s| s.keybinds = keybinds)
+                }))
+                .child(title)
+        };
         let status = if self.saving {
             "Saving…"
         } else {
-            self.settings_error
-                .unwrap_or("↑ ↓   Navigate       ← →   Change")
+            self.settings_error.unwrap_or(if panel.keybinds {
+                "Ctrl+Tab   Back to General"
+            } else {
+                "↑ ↓  Navigate    ← →  Change    Ctrl+Tab  Tabs"
+            })
         };
         div()
             .text_size(px(14.))
             .px(px(20.))
             .child(
                 div()
-                    .h(px(60.))
+                    .h(px(54.))
                     .flex()
                     .items_center()
                     .gap(px(12.))
@@ -358,86 +475,92 @@ impl Launcher {
                             .font_family("Segoe MDL2 Assets")
                             .text_size(px(20.))
                             .text_color(rgb(p.accent))
-                            .child("\u{e713}"),
+                            .child(if cfg!(windows) { "\u{e713}" } else { "⚙" }),
                     )
                     .child(
                         div()
                             .text_size(px(21.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child("Settings"),
-                    ),
-            )
-            .child(
-                div()
-                    .h(px(120.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(9.))
-                    .child(label(Row::Theme, "Theme"))
-                    .child(div().flex().gap(px(10.)).children(Theme::ALL.map(chip))),
-            )
-            .child(
-                row(Row::Width)
-                    .child(label(Row::Width, "Launcher width"))
-                    .when(draft.width > self.available_width, |row| {
-                        row.child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(rgb(p.muted))
-                                .child(format!("Fits at {} px", self.available_width)),
-                        )
-                    })
-                    .child(stepper(Row::Width, format!("{} px", draft.width))),
-            )
-            .child(
-                row(Row::Limit)
-                    .child(label(Row::Limit, "Visible results"))
-                    .child(stepper(Row::Limit, draft.visible.to_string())),
-            )
-            .child(
-                row(Row::Compact)
-                    .id("compact")
-                    .cursor_pointer()
-                    .hover(|s| s.bg(rgb(p.hover)))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.change(window, cx, |s| {
-                            s.row = Row::Compact;
-                            s.adjust(true);
-                        })
-                    }))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(12.))
-                            .child(label(Row::Compact, "Compact rows"))
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .text_color(rgb(p.muted))
-                                    .child("Hide paths and descriptions"),
-                            ),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .w(px(40.))
-                            .h(px(23.))
-                            .px(px(4.))
-                            .rounded_full()
-                            .bg(rgb(if draft.compact { p.accent } else { p.border }))
-                            .when(draft.compact, |d| d.justify_end())
-                            .child(div().size(px(15.)).rounded_full().bg(rgb(if draft.compact {
-                                p.background
-                            } else {
-                                p.text
-                            }))),
-                    ),
+                    .child(div().flex_1())
+                    .child(tab("General", false))
+                    .child(tab("Keybinds", true)),
             )
+            .when(!panel.keybinds, |body| {
+                body.child(
+                    div()
+                        .h(px(106.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(9.))
+                        .child(label(Row::Theme, "Theme"))
+                        .child(div().flex().gap(px(10.)).children(Theme::ALL.map(chip))),
+                )
+                .child(
+                    row(Row::Width)
+                        .child(label(Row::Width, "Launcher width"))
+                        .when(draft.width > self.available_width, |row| {
+                            row.child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(rgb(p.muted))
+                                    .child(format!("Fits at {} px", self.available_width)),
+                            )
+                        })
+                        .child(stepper(Row::Width, format!("{} px", draft.width))),
+                )
+                .child(
+                    row(Row::Limit)
+                        .child(label(Row::Limit, "Visible results"))
+                        .child(stepper(Row::Limit, draft.visible.to_string())),
+                )
+                .child(toggle(
+                    Row::Compact,
+                    "compact",
+                    "Compact rows",
+                    "Hide paths and descriptions",
+                    draft.compact,
+                ))
+                .child(toggle(
+                    Row::Clipboard,
+                    "clipboard",
+                    "Clipboard history",
+                    crate::platform::clipboard::HINT,
+                    draft.clipboard_history,
+                ))
+            })
+            .when(panel.keybinds, |body| {
+                body.child(
+                    div()
+                        .h(px(290.))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .h(px(32.))
+                                .text_size(px(13.))
+                                .text_color(rgb(p.muted))
+                                .child("Type ? in search to find a command or shortcut."),
+                        )
+                        .children(help::SETTINGS_KEYBINDS.chunks(2).map(|pair| {
+                            div()
+                                .h(px(31.))
+                                .flex()
+                                .items_center()
+                                .gap(px(20.))
+                                .border_t_1()
+                                .border_color(rgb(p.border))
+                                .child(keybind_cell(pair[0].0, pair[0].1))
+                                .when(pair.len() > 1, |row| {
+                                    row.child(keybind_cell(pair[1].0, pair[1].1))
+                                })
+                        })),
+                )
+            })
             .child(
                 div()
-                    .h(px(62.))
+                    .h(px(58.))
                     .flex()
                     .items_center()
                     .gap(px(10.))
@@ -507,6 +630,7 @@ mod tests {
                 width: 800,
                 visible: MAX,
                 compact: true,
+                clipboard_history: true,
             };
             value.save(&path).unwrap();
             assert_eq!(Appearance::read(&path).unwrap(), value);
@@ -516,6 +640,7 @@ mod tests {
         assert_eq!(legacy.width, DEFAULT_WIDTH);
         assert_eq!(legacy.theme, Theme::Forest);
         assert!(legacy.compact);
+        assert!(!legacy.clipboard_history);
         fs::write(&path, "visible = 0\nwidth = 1").unwrap();
         assert_eq!(Appearance::read(&path).unwrap().visible, MIN);
         assert_eq!(Appearance::read(&path).unwrap().width, MIN_WIDTH);
@@ -534,6 +659,7 @@ mod tests {
         let mut panel = Settings {
             draft: saved,
             row: Row::Theme,
+            keybinds: false,
         };
         panel.adjust(false);
         assert_eq!(panel.draft.theme, Theme::Daylight);
@@ -556,6 +682,11 @@ mod tests {
         panel.row = panel.row.step(true);
         panel.adjust(false);
         assert!(panel.draft.compact);
+        panel.row = panel.row.step(true);
+        assert!(panel.row == Row::Clipboard);
+        panel.adjust(true);
+        assert!(panel.draft.clipboard_history);
+        assert!(Row::Theme.step(false) == Row::Clipboard);
         assert!(panel.row.step(true) == Row::Theme);
         assert_eq!(saved, Appearance::default());
     }

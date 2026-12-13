@@ -42,7 +42,7 @@ impl IconLoader {
         if entry.icon.is_empty() {
             return None;
         }
-        let icon_path = self.resolve_icon(&entry.icon)?;
+        let icon_path = self.resolve_icon(entry.icon)?;
         let decoded = image::open(icon_path).ok()?.to_rgba8();
         let mut resized = if decoded.width() != self.side || decoded.height() != self.side {
             image::imageops::resize(&decoded, self.side, self.side, FilterType::Triangle)

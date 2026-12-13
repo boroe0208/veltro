@@ -4716,6 +4716,7 @@ dependencies = [
  "nucleo-matcher",
  "raw-window-handle",
  "serde",
+ "serde_json",
  "toml",
  "unicode-segmentation",
  "windows 0.62.2",

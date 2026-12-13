@@ -2,7 +2,7 @@
 use std::{cmp::Reverse, ops::Range, path::PathBuf};
 
 use nucleo_matcher::{
-    Config, Matcher, Utf32Str, Utf32String,
+    Config, Matcher, Utf32Str, chars,
     pattern::{Atom, AtomKind, CaseMatching, Normalization},
 };
 use unicode_segmentation::UnicodeSegmentation;
@@ -18,16 +18,31 @@ pub enum Target {
 pub struct Application {
     pub name: String,
     pub target: Target,
+    #[cfg(not(windows))]
     pub description: String,
     pub aliases: Vec<String>,
     // Only used for showing the containing folder. Always launch the original link.
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg(windows)]
     pub resolved: Option<PathBuf>,
+}
+
+impl Application {
+    // Windows already stores the display path in the launch target.
+    pub fn description(&self) -> std::borrow::Cow<'_, str> {
+        #[cfg(windows)]
+        match &self.target {
+            Target::File(path) => path.to_string_lossy(),
+            Target::AppsFolder(id) if id.contains('!') => "Packaged application".into(),
+            Target::AppsFolder(_) => "Windows application".into(),
+        }
+        #[cfg(not(windows))]
+        self.description.as_str().into()
+    }
 }
 
 struct Entry {
     app: Application,
-    unicode: Option<Utf32String>,
+    unicode: Option<Box<[char]>>,
     lower: Box<str>,
     initials: Box<str>,
     word_starts: u64,
@@ -43,7 +58,11 @@ impl Entry {
             if c.is_alphanumeric()
                 && (!prev.is_alphanumeric() || (prev.is_lowercase() && c.is_uppercase()))
             {
-                initials.extend(c.to_lowercase());
+                if c.is_ascii() {
+                    initials.push(c.to_ascii_lowercase());
+                } else {
+                    initials.extend(c.to_lowercase());
+                }
                 // The first word already gets the stronger name-prefix bonus.
                 if pos != 0 && !prev.is_alphanumeric() && c.is_ascii() {
                     word_starts |= letter_bit(c.to_ascii_lowercase() as u8);
@@ -52,12 +71,17 @@ impl Entry {
             prev = c;
         }
         for alias in &mut app.aliases {
-            *alias = alias.to_lowercase();
+            if alias.is_ascii() {
+                alias.make_ascii_lowercase();
+            } else {
+                *alias = alias.to_lowercase();
+            }
         }
         app.aliases.retain(|a| !a.is_empty() && a != &lower);
         app.aliases.sort_unstable();
         app.aliases.dedup();
-        let unicode = (!app.name.is_ascii()).then(|| Utf32String::from(app.name.as_str()));
+        app.aliases.shrink_to_fit();
+        let unicode = (!app.name.is_ascii()).then(|| chars::graphemes(&app.name).collect());
         Self {
             app,
             unicode,
@@ -69,22 +93,27 @@ impl Entry {
 
     fn name(&self) -> Utf32Str<'_> {
         match &self.unicode {
-            Some(name) => name.slice(..),
+            Some(name) => Utf32Str::Unicode(name),
             None => Utf32Str::Ascii(self.app.name.as_bytes()),
         }
     }
 
     fn mask(&self) -> u64 {
-        // A normalized Unicode name may match letters absent from its bytes.
-        if self.unicode.is_some() {
-            return u64::MAX;
+        let mut mask = letter_mask(&self.lower);
+        if let Some(name) = &self.unicode {
+            // ASCII needles may match accented or case-folded graphemes.
+            mask |= letter_mask(&self.initials);
+            for &c in name.iter().filter(|c| !c.is_ascii()) {
+                let folded = chars::to_lower_case(chars::normalize(c));
+                if folded.is_ascii() {
+                    mask |= letter_bit(folded as u8);
+                }
+            }
         }
         self.app
             .aliases
             .iter()
-            .fold(letter_mask(&self.lower), |mask, alias| {
-                mask | letter_mask(alias)
-            })
+            .fold(mask, |bits, alias| bits | letter_mask(alias))
     }
 
     fn word_prefix(&self, query: &str) -> bool {
@@ -151,10 +180,11 @@ pub struct Hit {
 pub struct Index {
     entries: Vec<Entry>,
     masks: Vec<u64>,
-    matcher: Matcher,
+    matcher: Option<Matcher>,
     atom: Option<Atom>,
     positions: Vec<u32>,
-    scores: Vec<(Reverse<u32>, usize, usize)>,
+    scores: Vec<(Reverse<u32>, u32, usize)>,
+    ranked: usize,
 }
 
 impl Default for Index {
@@ -169,15 +199,16 @@ impl Index {
         entries.sort_by(|a, b| {
             a.lower
                 .cmp(&b.lower)
-                .then_with(|| a.app.description.cmp(&b.app.description))
+                .then_with(|| a.app.description().cmp(&b.app.description()))
         });
         Self {
             masks: entries.iter().map(Entry::mask).collect(),
             atom: None,
             positions: Vec::new(),
             entries,
-            matcher: Matcher::new(Config::DEFAULT),
+            matcher: None,
             scores: Vec::new(),
+            ranked: 0,
         }
     }
 
@@ -191,9 +222,10 @@ impl Index {
 
     pub fn search(&mut self, query: &str) {
         self.scores.clear();
+        self.ranked = 0;
         self.atom = None;
         let query = query.trim();
-        if query.is_empty() {
+        if query.is_empty() || self.entries.is_empty() {
             return;
         }
         let lower = query.to_lowercase();
@@ -206,32 +238,69 @@ impl Index {
             AtomKind::Fuzzy,
             false,
         );
+        let matcher = self
+            .matcher
+            .get_or_insert_with(|| Matcher::new(Config::DEFAULT));
         // Scan the compact masks first, touching full entries only for candidates.
-        for (id, &mask) in self.masks.iter().enumerate() {
-            if mask & required != required {
-                continue;
-            }
+        let mut consider = |id: usize| {
             let entry = &self.entries[id];
-            if let Some(score) = entry.score(&lower, &atom, &mut self.matcher) {
-                self.scores.push((Reverse(score), entry.lower.len(), id));
+            if let Some(score) = entry.score(&lower, &atom, matcher) {
+                self.scores
+                    .push((Reverse(score), entry.lower.len() as u32, id));
+            }
+        };
+        if query.is_ascii() {
+            for (id, &mask) in self.masks.iter().enumerate() {
+                if mask & required == required {
+                    consider(id);
+                }
+            }
+        } else {
+            // Smart normalization can match Unicode needles across byte boundaries.
+            for (id, &mask) in self.masks.iter().enumerate() {
+                if mask & required == required || self.entries[id].unicode.is_some() {
+                    consider(id);
+                }
             }
         }
-        self.scores.sort_unstable();
         self.atom = Some(atom);
+    }
+
+    // Partition just once for the visible prefix. Grow geometrically when the
+    // user scrolls, leaving previously displayed ranks in their original order.
+    fn rank_through(&mut self, end: usize) {
+        if end <= self.ranked {
+            return;
+        }
+        let target = end.max(16).max(self.ranked * 2).min(self.scores.len());
+        let remaining = &mut self.scores[self.ranked..];
+        let count = target - self.ranked;
+        if count < remaining.len() {
+            remaining.select_nth_unstable(count);
+        }
+        remaining[..count].sort_unstable();
+        self.ranked = target;
     }
 
     /// Keep every rank navigable but only materialize the visible rows.
     pub fn page(&mut self, first: usize, limit: usize, rows: &mut Vec<Hit>) {
         let len = self.scores.len().saturating_sub(first).min(limit);
         rows.resize_with(len, Hit::default);
+        if len == 0 {
+            return;
+        }
+        self.rank_through(first + len);
         let Some(atom) = &self.atom else { return };
+        let matcher = self
+            .matcher
+            .get_or_insert_with(|| Matcher::new(Config::DEFAULT));
         for (hit, &(_, _, id)) in rows.iter_mut().zip(self.scores.iter().skip(first)) {
             hit.id = id;
             hit.highlights.clear();
             let entry = &self.entries[id];
             let positions = &mut self.positions;
             positions.clear();
-            atom.indices(entry.name(), &mut self.matcher, positions);
+            atom.indices(entry.name(), matcher, positions);
             if entry.unicode.is_none() {
                 hit.highlights
                     .extend(positions.iter().map(|&i| i as usize..i as usize + 1));
@@ -259,8 +328,10 @@ mod tests {
         Application {
             name: name.into(),
             target: Target::File(name.into()),
+            #[cfg(not(windows))]
             description: String::new(),
             aliases: vec![],
+            #[cfg(windows)]
             resolved: None,
         }
     }
@@ -339,11 +410,64 @@ mod tests {
     }
 
     #[test]
+    fn lazy_ranking_matches_a_full_sort_for_any_page_order() {
+        let mut index = Index::new(
+            (0..1200)
+                .rev()
+                .map(|i| {
+                    app(&format!(
+                        "{} Item {i}",
+                        ["A", "Alpha", "Delta", "Beta", "Γάμμα"][i % 5]
+                    ))
+                })
+                .collect(),
+        );
+        let mut hits = Vec::new();
+        for query in ["a", "Item", "A1", "Γ", "missing", "it"] {
+            index.search(query);
+            let mut expected = index.scores.clone();
+            expected.sort_unstable();
+            for start in [0, 9, 10, 7, 32, 66, 50, 143, 499, 1, 1194, 1200, 0] {
+                index.page(start, 8, &mut hits);
+                assert!(
+                    hits.iter().map(|hit| hit.id).eq(expected
+                        .iter()
+                        .skip(start)
+                        .take(8)
+                        .map(|rank| rank.2)),
+                    "{query} at {start}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn defers_matcher_allocation_until_first_non_empty_search() {
+        let empty = Index::default();
+        assert!(empty.matcher.is_none());
+
+        let mut index = Index::new(vec![app("Notepad")]);
+        assert!(index.matcher.is_none());
+
+        index.search("   ");
+        assert!(index.matcher.is_none());
+
+        index.search("np");
+        assert!(index.matcher.is_some());
+        assert_eq!(index.match_count(), 1);
+    }
+
+    #[test]
     fn filtered_search_preserves_all_ranks_and_aliases() {
         let mut terminal = app("Terminal");
         terminal.aliases = vec!["wt".into(), "console".into(), "端末".into()];
         let mut index = Index::new(vec![
             app("Éditeur"),
+            app("Øresund"),
+            app("ſcope"),
+            app("İstanbul"),
+            app("o\u{308}ffice"),
+            app("Ångström"),
             app("Editor"),
             app("PowerShell"),
             app("Data-Viewer"),
@@ -355,6 +479,7 @@ mod tests {
         let mut page = Vec::new();
         for query in [
             "e", "Ed", "wt", "con", "端末", "ps", "vie", "d-v", "vsc", "工具", "+", "no-such",
+            "oresund", "scope", "ist", "off", "ang", "Ång", "i",
         ] {
             index.search(query);
             let filtered = index.scores.clone();

@@ -1,4 +1,5 @@
 pub mod applications;
+pub mod clipboard;
 mod icons;
 pub mod shell;
 pub use icons::IconLoader;
@@ -157,17 +158,16 @@ unsafe extern "system" fn messages(
         }
         if message == WM_WINDOWPOSCHANGING && IsWindowVisible(hwnd).as_bool() {
             // GPUI resizes with SWP_NOMOVE. Center a width change in the same
-            // native operation, leaving the search bar at its existing height.
+            // native operation and keep the bottom edge above the taskbar.
             let pos = &mut *(lp.0 as *mut WINDOWPOS);
             let mut rect = RECT::default();
             if pos.flags.contains(SWP_NOMOVE)
                 && !pos.flags.contains(SWP_NOSIZE)
                 && GetWindowRect(hwnd, &mut rect).is_ok()
-                && pos.cx != rect.right - rect.left
                 && let Some(work) = work_area(hwnd)
             {
                 pos.x = work.left + (work.right - work.left - pos.cx) / 2;
-                pos.y = rect.top;
+                pos.y = rect.top.min(work.bottom - pos.cy).max(work.top);
                 pos.flags &= !SWP_NOMOVE;
             }
         }

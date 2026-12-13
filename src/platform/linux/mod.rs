@@ -1,5 +1,6 @@
 //! Linux desktop integration (XDG directories, single-instance lock, and window lifecycle).
 pub mod applications;
+pub mod clipboard;
 mod icons;
 pub mod shell;
 pub use icons::IconLoader;

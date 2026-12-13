@@ -19,7 +19,7 @@ Choose **Veltro** if you want a dedicated app picker and are comfortable buildin
 | Open the launcher | Alt+Space, with Ctrl+Alt+Space as a fallback | Alt+Space by default, customizable |
 | Find applications | Fuzzy search by name, initials or alias | Application search with fuzzy matching |
 | Find files and folders | Searches app entries in indexed folders only | File and content search via Windows Search or Everything |
-| Other lookups | Application launching only | Calculator, web search, bookmarks and system commands |
+| Other lookups | Quick local calculator (`=`), `?` command help, and optional clipboard history for text and screenshots | Calculator, web search, bookmarks and system commands |
 | Customization | Four themes, window width, compact rows, visible result limit and folder rules | Settings UI, themes and a plugin store |
 | Windows interface | Rust, GPUI and Direct3D 11 | C#, .NET and WPF |
 | Getting started | Standalone binary (`veltro.exe` / Linux binary) or build from source | Installer, portable ZIP or package manager |
@@ -62,21 +62,43 @@ On Windows, Veltro starts hidden. Press **Alt+Space** and try `wt` for Windows T
 | Key | Action |
 | --- | --- |
 | Alt+Space | Show or hide Veltro |
-| Ctrl+Comma | Open appearance settings |
+| ? | Show available commands and keyboard shortcuts (type `? <filter>` to narrow) |
+| = | Quick local calculator (e.g. `=2+3*4`, parentheses, decimals, `+ - * /`) |
+| Ctrl+Comma | Open Settings |
+| Ctrl+Tab | Switch between General and Keybinds in Settings |
 | Esc | Clear the query and hide the window |
 | ↑ / ↓ | Select the previous or next match |
-| Tab | Complete the selected name |
-| Enter or click | Open the selected app |
-| Ctrl+Enter | Reveal the file in Explorer or open the Windows Apps folder for a Shell entry |
-| Ctrl+Shift+Enter | Request administrator privileges for a desktop shortcut or executable |
-| Ctrl+R | Reload folder settings and refresh the index |
-| Ctrl+A / C / X / V | Select all, copy, cut or paste |
+| Tab | Complete the selected app name, or reuse a calculator result as `=value` |
+| Enter or click | Open the selected app, copy a clipboard item or calculator result, or run a `?` help item |
+| Ctrl+Enter | Request administrator privileges for the selected desktop app |
+| Ctrl+Shift+Enter | Reveal the selected app in Explorer / file manager, or open the Windows Apps folder for a Shell entry |
+| Ctrl+R | Refresh clipboard history in `cl`, or reload folder settings and refresh the app index |
+| Ctrl+A / C / X / V | Select all, copy (or copy calculator result with no selection), cut or paste |
 | Ctrl+Left / Right / Backspace | Move or delete by word |
 | Ctrl+Q | Quit Veltro while the window is open |
 
-## Appearance
+## Quick calculator and command help
 
-Open Veltro and press **Ctrl+,** to reveal Settings. Choose Graphite, Midnight, Forest or Daylight to preview its colors. You can show 3–8 results at a time and turn on compact rows to hide paths and descriptions.
+Type **`=`** followed by a math expression such as **`=2+3*4`** or **`=(12.5 + 7.5) / 4`** to evaluate arithmetic locally. The calculator supports `+`, `-`, `*`, `/`, decimals, unary signs, and parentheses with no shell execution. Press **Enter** to copy the result and close, **Ctrl+C** (with no text selected) to copy it with instant feedback while staying open, or **Tab** to insert `=result` and keep calculating.
+
+On Linux, calculator results need a clipboard helper such as `wl-copy`, CopyQ, `xclip` or `xsel` to remain available after closing Veltro. If copying fails, the result stays visible.
+
+Type **`?`** (or click the **`?`** button in the search bar) to view available commands and shortcuts. Add words such as **`? admin`** or **`? cl`** to filter the list, and press **Enter** on a command to insert it or open Settings.
+
+## Clipboard history
+
+Open Settings with **Ctrl+,**, turn on **Clipboard history**, and press **Enter** to save. This option is off by default.
+
+- **Windows** uses [Windows clipboard history](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.datatransfer.clipboard.gethistoryitemsasync). Press **Win+V** to enable it if needed.
+- **Linux** uses a running [CopyQ](https://copyq.readthedocs.io/) instance with the `copyq` command available. Enable image storage in CopyQ for screenshots.
+
+Type **`cl`** to browse recent text and images, **`cl invoice acme`** for case-insensitive fuzzy multi-word search in any order, **`cl "error 500"`** for an exact phrase match, or **`cl img`** to see only images, including screenshots (**`cl screenshot`** works too). Select with **↑ / ↓** and press **Enter**, or click a row. Veltro copies the full text or original image and closes. Paste with **Ctrl+V**. Press **Ctrl+R** in the list to refresh it.
+
+Veltro checks up to 25 recent history entries on demand. It skips blank or duplicate text and text over 64 KiB. Linux image support covers PNG entries up to 16 MiB. Only items retained by Windows or CopyQ are available. Veltro loads thumbnails for visible results, drops its in-memory list when you leave clipboard search, and never writes clipboard contents to its settings. Turning the option off leaves the provider’s history intact.
+
+## Appearance and Settings
+
+Press **Ctrl+,** to open Settings. Click **Keybinds** or press **Ctrl+Tab** to see the shortcut reference. Choose Graphite, Midnight, Forest or Daylight to preview its colors. You can show 3–8 results at a time and turn on compact rows to hide paths and descriptions.
 
 **Launcher width** adjusts the centered popup from 520 to 1,000 logical pixels in steps of 20. The default is 680. Use the − and + buttons or the left and right arrow keys to preview the width. If the popup would be too wide for the current monitor, Veltro fits it to the available space and keeps your preferred width for larger displays.
 

@@ -85,7 +85,7 @@ pub fn launch(app: &Application, action: Action) -> Result<(), String> {
             .map_err(|e| format!("Could not read {}. {e}", path.display()))?;
         let entry = parse_desktop_entry(&text)
             .ok_or_else(|| format!("Invalid desktop entry for {}.", app.name))?;
-        let mut parts = split_exec(&entry.exec);
+        let mut parts = split_exec(entry.exec);
         if parts.is_empty() {
             return Err(format!("Missing command for {}.", app.name));
         }
@@ -93,9 +93,13 @@ pub fn launch(app: &Application, action: Action) -> Result<(), String> {
         if entry.terminal {
             let mut term_args = vec!["-e".to_string(), program];
             term_args.extend(parts);
-            ("x-terminal-emulator".to_string(), term_args, entry.path)
+            (
+                "x-terminal-emulator".to_string(),
+                term_args,
+                entry.path.map(String::from),
+            )
         } else {
-            (program, parts, entry.path)
+            (program, parts, entry.path.map(String::from))
         }
     } else {
         (path.to_string_lossy().into_owned(), Vec::new(), None)

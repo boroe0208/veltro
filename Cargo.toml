@@ -21,6 +21,10 @@ unicode-segmentation = "=1.14.0"
 gpui_platform_windows = { version = "=0.3.0", default-features = false, features = ["d3d11"] }
 windows-registry = "=0.6.1"
 windows = { version = "=0.62.2", features = [
+    "ApplicationModel_DataTransfer",
+    "Graphics_Imaging",
+    "Storage_Streams",
+    "Win32_System_WinRT",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Security",
@@ -41,6 +45,7 @@ embed-resource = "=3.0.12"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform_linux = { version = "=0.3.0", default-features = false, features = ["x11", "wayland"] }
+serde_json = "=1.0.157"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 
 [profile.dev]
@@ -48,3 +53,6 @@ debug = 0
 
 [profile.release.package.nucleo-matcher]
 codegen-units = 1
+
+[profile.release.package.veltro]
+strip = "symbols"

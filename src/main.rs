@@ -2,6 +2,7 @@
 
 #[cfg(any(windows, target_os = "linux"))]
 mod app;
+mod calc;
 #[cfg(any(windows, target_os = "linux"))]
 mod platform;
 mod search;

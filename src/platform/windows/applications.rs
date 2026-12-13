@@ -57,7 +57,12 @@ fn expand(s: &str) -> PathBuf {
 }
 
 fn key(path: &Path) -> String {
-    path.to_string_lossy().replace('/', r"\").to_lowercase()
+    let value = path.to_string_lossy().to_lowercase();
+    if value.contains('/') {
+        value.replace('/', r"\")
+    } else {
+        value
+    }
 }
 fn stem(path: &Path) -> String {
     path.file_stem()
@@ -65,11 +70,9 @@ fn stem(path: &Path) -> String {
         .to_string_lossy()
         .into_owned()
 }
-fn extension(path: &Path) -> String {
+fn has_extension(path: &Path, extension: &str) -> bool {
     path.extension()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_ascii_lowercase()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
 }
 
 fn missing_executable(path: &Path) -> bool {
@@ -77,7 +80,7 @@ fn missing_executable(path: &Path) -> bool {
     // is missing, and Windows can also launch links without a filesystem path.
     matches!(path.components().next(),Some(Component::Prefix(prefix)) if matches!(prefix.kind(),Prefix::Disk(_)))
         && path.is_absolute()
-        && extension(path) == "exe"
+        && has_extension(path, "exe")
         && matches!(path.try_exists(), Ok(false))
 }
 
@@ -127,10 +130,16 @@ impl Catalog {
                     }
                     continue;
                 }
-                match extension(&path).as_str() {
-                    "lnk" | "appref-ms" | "url" => self.shortcut(path),
-                    "exe" => self.executable(path, None),
-                    _ => {}
+                let Some(ext) = path.extension() else {
+                    continue;
+                };
+                if ext.eq_ignore_ascii_case("exe") {
+                    self.executable(path, None);
+                } else if ["lnk", "appref-ms", "url"]
+                    .iter()
+                    .any(|name| ext.eq_ignore_ascii_case(name))
+                {
+                    self.shortcut(path);
                 }
             }
         }
@@ -143,7 +152,7 @@ impl Catalog {
         let name = stem(&path);
         let mut resolved = None;
         let mut aliases = Vec::new();
-        if extension(&path) == "lnk"
+        if has_extension(&path, "lnk")
             && let Some(mut link) = shell::shortcut(&path, &mut self.link_args)
         {
             let dest = &link.destination;
@@ -160,7 +169,7 @@ impl Catalog {
             }
             // A profile or a launcher helper may use another app as its host.
             // Only plain shortcuts should inherit the host executable's aliases.
-            if extension(dest) == "exe" && link.arguments.is_empty() {
+            if has_extension(dest, "exe") && link.arguments.is_empty() {
                 aliases.push(stem(dest));
                 self.executables.entry(key(dest)).or_insert(self.apps.len());
             }
@@ -173,14 +182,13 @@ impl Catalog {
         self.apps.push(Application {
             name,
             aliases,
-            description: path.display().to_string(),
             resolved,
             target: Target::File(path),
         });
     }
 
     fn executable(&mut self, path: PathBuf, alias: Option<String>) {
-        if !path.is_absolute() || extension(&path) != "exe" || self.excluded(&path) {
+        if !path.is_absolute() || !has_extension(&path, "exe") || self.excluded(&path) {
             return;
         }
         let id = key(&path);
@@ -220,7 +228,6 @@ impl Catalog {
         self.apps.push(Application {
             name,
             aliases: alias.into_iter().collect(),
-            description: path.display().to_string(),
             resolved: None,
             target: Target::File(path),
         });
@@ -239,22 +246,14 @@ impl Catalog {
     fn add_shell_apps(&mut self, items: Vec<(String, String)>) {
         let mut ids = HashSet::new();
         for (name, id) in items {
-            let packaged = id.contains('!');
-            if !ids.insert(id.to_lowercase())
-                || (!packaged && self.names.contains(&name.to_lowercase()))
-            {
+            if !ids.insert(id.to_lowercase()) {
                 continue;
             }
-            self.names.insert(name.to_lowercase());
-            let description = if packaged {
-                "Packaged application"
-            } else {
-                "Windows application"
+            if !self.names.insert(name.to_lowercase()) && !id.contains('!') {
+                continue;
             }
-            .into();
             self.apps.push(Application {
                 name,
-                description,
                 target: Target::AppsFolder(id),
                 aliases: Vec::new(),
                 resolved: None,
@@ -312,9 +311,11 @@ impl Catalog {
         };
         let Ok(keys) = apps.keys() else { return };
         for name in keys {
+            if !has_extension(Path::new(&name), "exe") {
+                continue;
+            }
             let Ok(key) = apps.open(&name) else { continue };
-            if extension(Path::new(&name)) != "exe"
-                || key.get_type("NoOpenWith").is_ok()
+            if key.get_type("NoOpenWith").is_ok()
                 || key.get_type("NoStartPage").is_ok()
                 || key.open(r"shell\open\command").is_err()
             {
@@ -351,7 +352,7 @@ fn associated_exe(prog: &str, flags: ASSOCF) -> Option<PathBuf> {
     }
     let end = buf.iter().position(|&n| n == 0)?;
     let path = PathBuf::from(String::from_utf16_lossy(&buf[..end]));
-    (path.is_absolute() && extension(&path) == "exe").then_some(path)
+    (path.is_absolute() && has_extension(&path, "exe")).then_some(path)
 }
 
 pub fn discover() -> Result<Vec<Application>, String> {
@@ -470,6 +471,9 @@ mod tests {
         catalog.shortcut(r"c:\menu\profile a.url".into());
         catalog.shortcut(r"C:\Menu\Profile B.url".into());
         assert_eq!(catalog.apps.len(), 2);
+        assert_eq!(catalog.apps[0].description(), r"C:\Menu\Profile A.url");
+        assert!(has_extension(Path::new("Example.ExE"), "exe"));
+        assert_eq!(key(Path::new("C:/Foo/EXAMPLE.lNk")), r"c:\foo\example.lnk");
     }
 
     #[test]
@@ -510,7 +514,7 @@ mod tests {
             .count();
         let shortcuts = apps
             .iter()
-            .filter(|a| matches!(&a.target,Target::File(p) if extension(p)=="lnk"))
+            .filter(|a| matches!(&a.target,Target::File(p) if has_extension(p,"lnk")))
             .count();
         eprintln!(
             "{} apps, {shortcuts} links, {shell} shell apps ({packaged} packaged) in {:?}",

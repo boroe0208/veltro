@@ -67,6 +67,8 @@ impl Launcher {
                         editor.replace(None, "");
                         self.changed(window, cx);
                     }
+                } else if key.key == "c" {
+                    self.copy_current_result(false, window, cx);
                 }
                 return true;
             }
@@ -149,7 +151,7 @@ impl Launcher {
         let style = window.text_style();
         let empty = editor.text.is_empty();
         let text: SharedString = if empty {
-            "Search applications…".into()
+            "Search apps, =calc, ? help".into()
         } else {
             editor.text.clone().into()
         };
