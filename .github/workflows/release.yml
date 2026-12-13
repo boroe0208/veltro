@@ -93,6 +93,7 @@ jobs:
           stage="veltro-${TAG}-x86_64-unknown-linux-gnu"
           mkdir -p "$stage"
           cp target/release/veltro "$stage/veltro"
+          cp assets/icon.svg "$stage/veltro.svg"
           cp LICENSE README.md "$stage/"
           tar -czf "dist/${stage}.tar.gz" "$stage"
       - uses: actions/upload-artifact@v4

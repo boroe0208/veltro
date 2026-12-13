@@ -1636,7 +1636,6 @@ dependencies = [
  "backtrace",
  "bitflags",
  "derive_more",
- "embed-resource",
  "etagere",
  "futures",
  "getrandom 0.3.4",
@@ -4709,6 +4708,7 @@ dependencies = [
 name = "veltro"
 version = "1.0.0"
 dependencies = [
+ "embed-resource",
  "gpui",
  "gpui_platform_linux",
  "gpui_platform_windows",
