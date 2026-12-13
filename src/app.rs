@@ -20,7 +20,7 @@ pub fn run() -> gpui::Result<()> {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.spawn(async move |cx| {
             if let Err(error) = open(cx).await {
-                platform::alert(&format!("Could not open WinLaunch.\n\n{error:#}"));
+                platform::alert(&format!("Could not open Veltro.\n\n{error:#}"));
                 cx.update(|cx| cx.quit());
             }
         })
@@ -50,7 +50,7 @@ async fn open(cx: &mut AsyncApp) -> gpui::Result<()> {
                 ..Default::default()
             },
             move |window, cx| {
-                window.set_window_title("WinLaunch");
+                window.set_window_title("Veltro");
                 cx.new(|cx| Launcher::new(window, cx, saved))
             },
         )

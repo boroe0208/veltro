@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         Replace personal paths, queries and account names with examples.
-        For security issues, [report privately](https://github.com/boroe0208/winlaunch/security/advisories/new).
+        For security issues, [report privately](https://github.com/boroe0208/veltro/security/advisories/new).
   - type: textarea
     id: behavior
     attributes:
@@ -21,5 +21,5 @@ body:
   - type: input
     id: environment
     attributes:
-      label: Windows version and WinLaunch build
+      label: Windows version and Veltro build
       description: Include a commit or build date if known.

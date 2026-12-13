@@ -1,6 +1,6 @@
-# WinLaunch community guidelines
+# Veltro community guidelines
 
-Everyone is welcome to report a problem, suggest a change or contribute code. These guidelines cover WinLaunch issues, pull requests and other project spaces.
+Everyone is welcome to report a problem, suggest a change or contribute code. These guidelines cover Veltro issues, pull requests and other project spaces.
 
 - Ask for context and give specific feedback about the work. Be patient with people making their first contribution.
 - Respect privacy. Get permission before sharing someone else's messages, screenshots or personal information.

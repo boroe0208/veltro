@@ -10,12 +10,12 @@ mod ui;
 
 #[cfg(not(all(target_os = "windows", target_arch = "x86_64")))]
 fn main() {
-    compile_error!("WinLaunch requires Windows x64. Use the x86_64-pc-windows-msvc target.");
+    compile_error!("Veltro requires Windows x64. Use the x86_64-pc-windows-msvc target.");
 }
 
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 fn main() {
     if let Err(error) = app::run() {
-        platform::alert(&format!("Could not start WinLaunch.\n\n{error:#}"));
+        platform::alert(&format!("Could not start Veltro.\n\n{error:#}"));
     }
 }

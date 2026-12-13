@@ -39,7 +39,7 @@ impl Instance {
     pub fn acquire() -> Result<Option<Self>> {
         // Keep the named handle alive for the entire GPUI event loop.
         unsafe {
-            let instance = Self(CreateMutexW(None, false, w!("Local\\WinLaunch.Instance"))?);
+            let instance = Self(CreateMutexW(None, false, w!("Local\\Veltro.Instance"))?);
             Ok((GetLastError() != ERROR_ALREADY_EXISTS).then_some(instance))
         }
     }
@@ -55,7 +55,7 @@ impl Drop for Instance {
 
 pub fn appearance_path() -> std::io::Result<std::path::PathBuf> {
     shell::known_folder(&windows::Win32::UI::Shell::FOLDERID_RoamingAppData)
-        .map(|root| root.join("WinLaunch/appearance.toml"))
+        .map(|root| root.join("Veltro/appearance.toml"))
         .ok_or_else(|| std::io::Error::other("Could not locate AppData"))
 }
 
@@ -64,7 +64,7 @@ pub fn alert(message: &str) {
         MessageBoxW(
             None,
             &HSTRING::from(message),
-            w!("WinLaunch"),
+            w!("Veltro"),
             MB_ICONERROR | MB_OK,
         );
     }
@@ -98,9 +98,9 @@ pub fn fallback_notice() {
         MessageBoxW(
             None,
             w!(
-                "Alt+Space is in use. Press Ctrl+Alt+Space to open WinLaunch this session.\n\nTo use Alt+Space, free the shortcut and restart WinLaunch. Press Ctrl+Q in WinLaunch to quit."
+                "Alt+Space is in use. Press Ctrl+Alt+Space to open Veltro this session.\n\nTo use Alt+Space, free the shortcut and restart Veltro. Press Ctrl+Q in Veltro to quit."
             ),
-            w!("WinLaunch"),
+            w!("Veltro"),
             MB_ICONINFORMATION | MB_OK,
         );
     }

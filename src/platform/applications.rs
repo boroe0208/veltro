@@ -30,12 +30,12 @@ impl Config {
         let Some(root) = known_folder(&FOLDERID_RoamingAppData) else {
             return Ok(Self::default());
         };
-        match fs::read_to_string(root.join("WinLaunch/config.toml")) {
+        match fs::read_to_string(root.join("Veltro/config.toml")) {
             Ok(text) => {
-                toml::from_str(&text).map_err(|e| format!("Invalid WinLaunch config.toml. {e}"))
+                toml::from_str(&text).map_err(|e| format!("Invalid Veltro config.toml. {e}"))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(format!("Could not read WinLaunch config.toml. {e}")),
+            Err(e) => Err(format!("Could not read Veltro config.toml. {e}")),
         }
     }
 }
@@ -428,7 +428,7 @@ mod tests {
             core::Interface,
         };
         let _com = shell::Apartment::enter().unwrap();
-        let root = std::env::temp_dir().join(format!("winlaunch-links-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("veltro-links-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let exe = std::env::current_exe().unwrap();
         let mut catalog = Catalog::default();
@@ -485,7 +485,7 @@ mod tests {
     #[test]
     fn skip_only_known_missing_local_executables() {
         let missing =
-            std::env::temp_dir().join(format!("winlaunch-missing-{}.exe", std::process::id()));
+            std::env::temp_dir().join(format!("veltro-missing-{}.exe", std::process::id()));
         assert!(missing_executable(&missing));
         assert!(!missing_executable(&std::env::current_exe().unwrap()));
         assert!(!missing_executable(Path::new(

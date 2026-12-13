@@ -1,6 +1,6 @@
-# Contributing to WinLaunch
+# Contributing to Veltro
 
-A missing app, an unexpected search result or a confusing setup step is a useful contribution. [Search existing issues](https://github.com/boroe0208/winlaunch/issues) or [open a report](https://github.com/boroe0208/winlaunch/issues/new/choose). For a possible vulnerability, use the [private reporting process](SECURITY.md).
+A missing app, an unexpected search result or a confusing setup step is a useful contribution. [Search existing issues](https://github.com/boroe0208/veltro/issues) or [open a report](https://github.com/boroe0208/veltro/issues/new/choose). For a possible vulnerability, use the [private reporting process](SECURITY.md).
 
 ## Find a starting point
 
@@ -27,7 +27,7 @@ cargo +stable build --release --locked
 
 If you use WSL, run Windows Cargo from a checkout on the Windows filesystem. A cross-build alone cannot verify the UI. The ignored inventory test prints local paths. Keep that output private.
 
-For changes to the launcher, quit any running copy with **Alt+Space**, then **Ctrl+Q**. Otherwise the single-instance check can silently close the build you want to test. Run `.\target\release\winlaunch.exe` and check the behavior you changed.
+For changes to the launcher, quit any running copy with **Alt+Space**, then **Ctrl+Q**. Otherwise the single-instance check can silently close the build you want to test. Run `.\target\release\veltro.exe` and check the behavior you changed.
 
 - **Hotkeys and focus** — Open with Alt+Space, type immediately, dismiss with Esc, reopen and click away. Check that the query clears.
 - **Results** — Search for an installed app, move with the arrow keys and press Enter. Confirm the intended app opens and the launcher hides.
@@ -37,4 +37,4 @@ For changes to the launcher, quit any running copy with **Alt+Space**, then **Ct
 
 Describe what changed and how you checked it. Mention any Windows behavior you could not test. For performance work, include comparable release measurements and the workload. The [search benchmark](README.md#search-performance) uses synthetic data.
 
-Keep screenshots and examples free of personal paths, installed app inventories and private queries. Follow our [code of conduct](CODE_OF_CONDUCT.md). Contributions are provided under the same [MIT license](LICENSE) as WinLaunch.
+Keep screenshots and examples free of personal paths, installed app inventories and private queries. Follow our [code of conduct](CODE_OF_CONDUCT.md). Contributions are provided under the same [MIT license](LICENSE) as Veltro.

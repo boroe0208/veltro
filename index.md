@@ -1,6 +1,6 @@
 ---
 layout: default
-title: WinLaunch
+title: Veltro
 ---
 
 {% include_relative README.md %}

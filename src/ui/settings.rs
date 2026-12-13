@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn settings_round_trip_without_touching_directory_config() {
-        let root = std::env::temp_dir().join(format!("winlaunch-style-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("veltro-style-{}", std::process::id()));
         let path = root.join("appearance.toml");
         let mut value = Appearance::read(&path).unwrap();
         assert_eq!(value, Appearance::default());

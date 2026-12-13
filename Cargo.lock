@@ -2680,6 +2680,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "veltro"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform_windows",
+ "image",
+ "nucleo-matcher",
+ "raw-window-handle",
+ "serde",
+ "toml",
+ "unicode-segmentation",
+ "windows",
+ "windows-registry",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2917,22 +2933,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
 dependencies = [
  "windows-link",
-]
-
-[[package]]
-name = "winlaunch"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "gpui_platform_windows",
- "image",
- "nucleo-matcher",
- "raw-window-handle",
- "serde",
- "toml",
- "unicode-segmentation",
- "windows",
- "windows-registry",
 ]
 
 [[package]]

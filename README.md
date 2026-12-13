@@ -1,20 +1,20 @@
-# WinLaunch
+# <img src="assets/icon.svg" alt="Veltro icon" width="32" height="32" align="absmiddle"> Veltro
 
-[![Windows build and tests](https://github.com/boroe0208/winlaunch/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/boroe0208/winlaunch/actions/workflows/windows.yml) · [MIT license](https://github.com/boroe0208/winlaunch/blob/main/LICENSE) · [Contribute](https://github.com/boroe0208/winlaunch/blob/main/CONTRIBUTING.md)
+[![Windows build and tests](https://github.com/boroe0208/veltro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/boroe0208/veltro/actions/workflows/windows.yml) · [MIT license](https://github.com/boroe0208/veltro/blob/main/LICENSE) · [Contribute](https://github.com/boroe0208/veltro/blob/main/CONTRIBUTING.md)
 
 Open Windows apps from the keyboard. Press **Alt+Space**, type a few letters like `vsc` for Visual Studio Code, and press **Enter**.
 
-![WinLaunch on Windows showing Terminal selected after typing “terminal”, with the Alt and Space shortcut above the search box](assets/winlaunch.png)
+![Veltro on Windows showing Terminal selected after typing “terminal”, with the Alt and Space shortcut above the search box](assets/veltro.png)
 
-**[Build for Windows](#get-started)** · [Compare with Flow Launcher](#winlaunch-vs-flow-launcher) · [Keyboard shortcuts](#keyboard-shortcuts) · [Source on GitHub](https://github.com/boroe0208/winlaunch)
+**[Build for Windows](#get-started)** · [Compare with Flow Launcher](#veltro-vs-flow-launcher) · [Keyboard shortcuts](#keyboard-shortcuts) · [Source on GitHub](https://github.com/boroe0208/veltro)
 
-WinLaunch searches desktop apps, Microsoft Store apps, and portable tools in one window. It builds a local index in the background and matches names, initials, and executable aliases in memory. Queries stay on your PC. There’s no telemetry, and typing into the search bar never runs a shell command.
+Veltro searches desktop apps, Microsoft Store apps, and portable tools in one window. It builds a local index in the background and matches names, initials, and executable aliases in memory. Queries stay on your PC. There’s no telemetry, and typing into the search bar never runs a shell command.
 
-## WinLaunch vs Flow Launcher
+## Veltro vs Flow Launcher
 
-Choose **WinLaunch** if you want a dedicated app picker and are comfortable building it from source. Choose **Flow Launcher** if you also want to find documents, search the web, or add plugins from the same search bar.
+Choose **Veltro** if you want a dedicated app picker and are comfortable building it from source. Choose **Flow Launcher** if you also want to find documents, search the web, or add plugins from the same search bar.
 
-| Feature | WinLaunch | Flow Launcher |
+| Feature | Veltro | Flow Launcher |
 | --- | --- | --- |
 | Open the launcher | Alt+Space, with Ctrl+Alt+Space as a fallback | Alt+Space by default, customizable |
 | Find applications | Fuzzy search by name, initials or alias | Application search with fuzzy matching |
@@ -26,26 +26,26 @@ Choose **WinLaunch** if you want a dedicated app picker and are comfortable buil
 
 Flow Launcher features are based on its [official feature overview](https://www.flowlauncher.com/), [installation guide](https://github.com/Flow-Launcher/Flow.Launcher/blob/v2.1.4/README.md) and [Windows project file](https://github.com/Flow-Launcher/Flow.Launcher/blob/v2.1.4/Flow.Launcher/Flow.Launcher.csproj).
 
-**Trying both?** Start Flow Launcher first if you want it to keep Alt+Space. WinLaunch will show a notice and use **Ctrl+Alt+Space** for that session. If both shortcuts are taken, WinLaunch reports the conflict and exits. Restart WinLaunch to try Alt+Space again.
+**Trying both?** Start Flow Launcher first if you want it to keep Alt+Space. Veltro will show a notice and use **Ctrl+Alt+Space** for that session. If both shortcuts are taken, Veltro reports the conflict and exits. Restart Veltro to try Alt+Space again.
 
 ## Get started
 
-WinLaunch targets **Windows 10 and 11 x64**. This early version builds from source. You’ll need stable Rust with the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ Build Tools and a Windows SDK.
+Veltro targets **Windows 10 and 11 x64**. This early version builds from source. You’ll need stable Rust with the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ Build Tools and a Windows SDK.
 
-[Download the source ZIP](https://github.com/boroe0208/winlaunch/archive/refs/heads/main.zip) and extract it, or clone the repository. In a Developer PowerShell window, open the folder containing `Cargo.toml` and run the following commands.
+[Download the source ZIP](https://github.com/boroe0208/veltro/archive/refs/heads/main.zip) and extract it, or clone the repository. In a Developer PowerShell window, open the folder containing `Cargo.toml` and run the following commands.
 
 ```powershell
 cargo build --release --locked
-.\target\release\winlaunch.exe
+.\target\release\veltro.exe
 ```
 
-WinLaunch starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, `np` for Notepad or `chr` for Chrome if installed. Use the arrow keys to move through the matches. By default the window shows up to seven at a time. Press **Enter** to open an app or **Esc** to dismiss the window.
+Veltro starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, `np` for Notepad or `chr` for Chrome if installed. Use the arrow keys to move through the matches. By default the window shows up to seven at a time. Press **Enter** to open an app or **Esc** to dismiss the window.
 
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
-| Alt+Space | Show or hide WinLaunch |
+| Alt+Space | Show or hide Veltro |
 | Ctrl+Comma | Open appearance settings |
 | Esc | Clear the query and hide the window |
 | ↑ / ↓ | Select the previous or next match |
@@ -56,28 +56,28 @@ WinLaunch starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, 
 | Ctrl+R | Reload folder settings and refresh the index |
 | Ctrl+A / C / X / V | Select all, copy, cut or paste |
 | Ctrl+Left / Right / Backspace | Move or delete by word |
-| Ctrl+Q | Quit WinLaunch while the window is open |
+| Ctrl+Q | Quit Veltro while the window is open |
 
 ## Appearance
 
-Open WinLaunch and press **Ctrl+,** to reveal Settings. Choose Graphite, Midnight, Forest or Daylight to preview its colors. You can show 3–8 results at a time and turn on compact rows to hide paths and descriptions.
+Open Veltro and press **Ctrl+,** to reveal Settings. Choose Graphite, Midnight, Forest or Daylight to preview its colors. You can show 3–8 results at a time and turn on compact rows to hide paths and descriptions.
 
-**Launcher width** adjusts the centered popup from 520 to 1,000 logical pixels in steps of 20. The default is 680. Use the − and + buttons or the left and right arrow keys to preview the width. If the popup would be too wide for the current monitor, WinLaunch fits it to the available space and keeps your preferred width for larger displays.
+**Launcher width** adjusts the centered popup from 520 to 1,000 logical pixels in steps of 20. The default is 680. Use the − and + buttons or the left and right arrow keys to preview the width. If the popup would be too wide for the current monitor, Veltro fits it to the available space and keeps your preferred width for larger displays.
 
-Click a control or use **↑ / ↓** to move between settings and **← / →** to change them. **Enter** saves your choices. **Esc** cancels and returns to your search. Appearance settings live in `%APPDATA%\WinLaunch\appearance.toml`, separate from your indexed folders.
+Click a control or use **↑ / ↓** to move between settings and **← / →** to change them. **Enter** saves your choices. **Esc** cancels and returns to your search. Appearance settings live in `%APPDATA%\Veltro\appearance.toml`, separate from your indexed folders.
 
 ## Finding your apps
 
-WinLaunch reads both Start menus, the top level of the personal and public desktops, the Windows Apps folder, App Paths, registered applications and local Windows execution aliases. It opens original shortcuts through the Windows Shell to preserve their arguments and working directories. Native icons load as results become visible.
+Veltro reads both Start menus, the top level of the personal and public desktops, the Windows Apps folder, App Paths, registered applications and local Windows execution aliases. It opens original shortcuts through the Windows Shell to preserve their arguments and working directories. Native icons load as results become visible.
 
-To include portable apps, create the folder `%APPDATA%\WinLaunch` and save a file named `config.toml` there. For example, these settings include two folders and skip an archive inside one of them.
+To include portable apps, create the folder `%APPDATA%\Veltro` and save a file named `config.toml` there. For example, these settings include two folders and skip an archive inside one of them.
 
 ```toml
 indexed_directories = ['C:\Tools', '%USERPROFILE%\Portable Apps']
 excluded_directories = ['C:\Tools\Archive']
 ```
 
-Press **Ctrl+R** after editing the file, installing an app or connecting a removable drive. WinLaunch skips shortcuts to known missing local executables.
+Press **Ctrl+R** after editing the file, installing an app or connecting a removable drive. Veltro skips shortcuts to known missing local executables.
 
 Extra folders are scanned recursively for `.exe`, `.lnk`, `.appref-ms` and `.url` files. Drive roots and nested directory junctions are skipped. Exclusions apply to file paths, including resolved shortcut destinations. Windows may also publish an app under a separate package identity with no file path.
 
@@ -85,25 +85,25 @@ Extra folders are scanned recursively for `.exe`, `.lnk`, `.appref-ms` and `.url
 
 On a Windows 11 PC with a Ryzen 7 7800X3D, the release build took **0.30 ms per query** in a mixed search workload over 10,000 synthetic app names. A separate stress test where all 10,000 names matched `vsc` took **1.68 ms per query**. Both figures are medians across seven runs and include ranking and highlighting up to seven results. These measurements exclude window activation, rendering and icon loading.
 
-Run the [search benchmarks](https://github.com/boroe0208/winlaunch/blob/main/src/search.rs) from the project root. The mixed test reports the median of 11 passes over 20 queries. The stress test averages 20 searches for each query.
+Run the [search benchmarks](https://github.com/boroe0208/veltro/blob/main/src/search.rs) from the project root. The mixed test reports the median of 11 passes over 20 queries. The stress test averages 20 searches for each query.
 
 ```powershell
-cargo test --release --locked --bin winlaunch ten_thousand_entries -- --ignored --nocapture --test-threads=1
+cargo test --release --locked --bin veltro ten_thousand_entries -- --ignored --nocapture --test-threads=1
 ```
 
 ## Get involved
 
-Found a missing app or a surprising search result? [Report a bug or suggest a feature](https://github.com/boroe0208/winlaunch/issues/new/choose). Example queries, documentation fixes and pull requests are welcome.
+Found a missing app or a surprising search result? [Report a bug or suggest a feature](https://github.com/boroe0208/veltro/issues/new/choose). Example queries, documentation fixes and pull requests are welcome.
 
-The [contributor guide](https://github.com/boroe0208/winlaunch/blob/main/CONTRIBUTING.md) maps the source files and walks through the Windows checks. Please follow the [community guidelines](https://github.com/boroe0208/winlaunch/blob/main/CODE_OF_CONDUCT.md) and [report security issues privately](https://github.com/boroe0208/winlaunch/security/advisories/new).
+The [contributor guide](https://github.com/boroe0208/veltro/blob/main/CONTRIBUTING.md) maps the source files and walks through the Windows checks. Please follow the [community guidelines](https://github.com/boroe0208/veltro/blob/main/CODE_OF_CONDUCT.md) and [report security issues privately](https://github.com/boroe0208/veltro/security/advisories/new).
 
 ## License and dependencies
 
-WinLaunch is available under the [MIT license](https://github.com/boroe0208/winlaunch/blob/main/LICENSE). You can use, modify and distribute the code, including commercially, as long as you preserve the copyright and license notices.
+Veltro is available under the [MIT license](https://github.com/boroe0208/veltro/blob/main/LICENSE). You can use, modify and distribute the code, including commercially, as long as you preserve the copyright and license notices.
 
 Dependencies keep their own licenses, including [GPUI](https://crates.io/crates/gpui) (Apache-2.0) and [nucleo-matcher](https://crates.io/crates/nucleo-matcher) (MPL-2.0). Third-party names and icons in screenshots belong to their respective owners.
 
-The [manifest](https://github.com/boroe0208/winlaunch/blob/main/Cargo.toml) lists direct dependencies. To see the versions and declared licenses of all packages resolved for Windows from the [lockfile](https://github.com/boroe0208/winlaunch/blob/main/Cargo.lock), run this in PowerShell.
+The [manifest](https://github.com/boroe0208/veltro/blob/main/Cargo.toml) lists direct dependencies. To see the versions and declared licenses of all packages resolved for Windows from the [lockfile](https://github.com/boroe0208/veltro/blob/main/Cargo.lock), run this in PowerShell.
 
 ```powershell
 cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc |
