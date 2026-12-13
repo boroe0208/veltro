@@ -1,12 +1,12 @@
 # <img src="assets/icon.svg" alt="Veltro icon" width="32" height="32" align="absmiddle"> Veltro
 
-[![Windows build and tests](https://github.com/boroe0208/veltro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/boroe0208/veltro/actions/workflows/windows.yml) · [MIT license](https://github.com/boroe0208/veltro/blob/main/LICENSE) · [Contribute](https://github.com/boroe0208/veltro/blob/main/CONTRIBUTING.md)
+[![Windows build and tests](https://github.com/boroe0208/veltro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/boroe0208/veltro/actions/workflows/windows.yml) · [![Linux build and tests](https://github.com/boroe0208/veltro/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/boroe0208/veltro/actions/workflows/linux.yml) · [v1.0.0 Release](https://github.com/boroe0208/veltro/releases/latest) · [MIT license](https://github.com/boroe0208/veltro/blob/main/LICENSE) · [Contribute](https://github.com/boroe0208/veltro/blob/main/CONTRIBUTING.md)
 
-Open Windows apps from the keyboard. Press **Alt+Space**, type a few letters like `vsc` for Visual Studio Code, and press **Enter**.
+Open desktop apps from the keyboard on **Windows 10/11** and **Linux**. Press **Alt+Space**, type a few letters like `vsc` for Visual Studio Code, and press **Enter**.
 
 ![Veltro on Windows showing Terminal selected after typing “terminal”, with the Alt and Space shortcut above the search box](assets/veltro.png)
 
-**[Build for Windows](#get-started)** · [Compare with Flow Launcher](#veltro-vs-flow-launcher) · [Keyboard shortcuts](#keyboard-shortcuts) · [Source on GitHub](https://github.com/boroe0208/veltro)
+**[Download v1.0.0](#get-started)** · [Compare with Flow Launcher](#veltro-vs-flow-launcher) · [Keyboard shortcuts](#keyboard-shortcuts) · [Source on GitHub](https://github.com/boroe0208/veltro)
 
 Veltro searches desktop apps, Microsoft Store apps, and portable tools in one window. It builds a local index in the background and matches names, initials, and executable aliases in memory. Queries stay on your PC. There’s no telemetry, and typing into the search bar never runs a shell command.
 
@@ -22,7 +22,7 @@ Choose **Veltro** if you want a dedicated app picker and are comfortable buildin
 | Other lookups | Application launching only | Calculator, web search, bookmarks and system commands |
 | Customization | Four themes, window width, compact rows, visible result limit and folder rules | Settings UI, themes and a plugin store |
 | Windows interface | Rust, GPUI and Direct3D 11 | C#, .NET and WPF |
-| Getting started | Build from source | Installer, portable ZIP or package manager |
+| Getting started | Standalone binary (`veltro.exe` / Linux binary) or build from source | Installer, portable ZIP or package manager |
 
 Flow Launcher features are based on its [official feature overview](https://www.flowlauncher.com/), [installation guide](https://github.com/Flow-Launcher/Flow.Launcher/blob/v2.1.4/README.md) and [Windows project file](https://github.com/Flow-Launcher/Flow.Launcher/blob/v2.1.4/Flow.Launcher/Flow.Launcher.csproj).
 
@@ -30,16 +30,32 @@ Flow Launcher features are based on its [official feature overview](https://www.
 
 ## Get started
 
-Veltro targets **Windows 10 and 11 x64**. This early version builds from source. You’ll need stable Rust with the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ Build Tools and a Windows SDK.
+Veltro supports **Windows 10 and 11 x64** and **Linux x64** (Wayland & X11).
 
-[Download the source ZIP](https://github.com/boroe0208/veltro/archive/refs/heads/main.zip) and extract it, or clone the repository. In a Developer PowerShell window, open the folder containing `Cargo.toml` and run the following commands.
+### Download a release binary
+
+Download the latest release from [GitHub Releases](https://github.com/boroe0208/veltro/releases/latest):
+
+- **Windows x64**: Download `veltro.exe` (or `veltro-v1.0.0-x86_64-pc-windows-msvc.zip`) and run it. Veltro starts hidden — press **Alt+Space** to open it.
+- **Linux x64**: Download `veltro-linux-x86_64` (or `veltro-v1.0.0-x86_64-unknown-linux-gnu.tar.gz`), `chmod +x veltro`, and bind **Alt+Space** in your desktop environment or window manager to run `veltro`.
+
+### Build from source
+
+**Windows** (Developer PowerShell with stable Rust `x86_64-pc-windows-msvc`, Visual Studio C++ Build Tools, and Windows SDK):
 
 ```powershell
 cargo build --release --locked
 .\target\release\veltro.exe
 ```
 
-Veltro starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, `np` for Notepad or `chr` for Chrome if installed. Use the arrow keys to move through the matches. By default the window shows up to seven at a time. Press **Enter** to open an app or **Esc** to dismiss the window.
+**Linux** (stable Rust `x86_64-unknown-linux-gnu` with `libxkbcommon`, `libxcb`, `libwayland`, `fontconfig`, `freetype`, and `vulkan` dev headers):
+
+```bash
+cargo build --release --locked
+./target/release/veltro
+```
+
+On Windows, Veltro starts hidden. Press **Alt+Space** and try `wt` for Windows Terminal, `np` for Notepad or `chr` for Chrome if installed. Use the arrow keys to move through the matches. By default the window shows up to seven at a time. Press **Enter** to open an app or **Esc** to dismiss the window.
 
 ## Keyboard shortcuts
 
@@ -64,13 +80,15 @@ Open Veltro and press **Ctrl+,** to reveal Settings. Choose Graphite, Midnight, 
 
 **Launcher width** adjusts the centered popup from 520 to 1,000 logical pixels in steps of 20. The default is 680. Use the − and + buttons or the left and right arrow keys to preview the width. If the popup would be too wide for the current monitor, Veltro fits it to the available space and keeps your preferred width for larger displays.
 
-Click a control or use **↑ / ↓** to move between settings and **← / →** to change them. **Enter** saves your choices. **Esc** cancels and returns to your search. Appearance settings live in `%APPDATA%\Veltro\appearance.toml`, separate from your indexed folders.
+Click a control or use **↑ / ↓** to move between settings and **← / →** to change them. **Enter** saves your choices. **Esc** cancels and returns to your search. Appearance settings live in `%APPDATA%\Veltro\appearance.toml` on Windows or `~/.config/veltro/appearance.toml` on Linux, separate from your indexed folders.
 
 ## Finding your apps
 
-Veltro reads both Start menus, the top level of the personal and public desktops, the Windows Apps folder, App Paths, registered applications and local Windows execution aliases. It opens original shortcuts through the Windows Shell to preserve their arguments and working directories. Native icons load as results become visible.
+On **Windows**, Veltro reads both Start menus, the top level of the personal and public desktops, the Windows Apps folder, App Paths, registered applications and local Windows execution aliases. It opens original shortcuts through the Windows Shell to preserve their arguments and working directories. Native icons load as results become visible.
 
-To include portable apps, create the folder `%APPDATA%\Veltro` and save a file named `config.toml` there. For example, these settings include two folders and skip an archive inside one of them.
+On **Linux**, Veltro reads XDG `.desktop` entries from `$XDG_DATA_HOME/applications`, `$XDG_DATA_DIRS/applications`, Flatpak, and Snap directories, and loads PNG icons from standard icon themes.
+
+To include portable apps, save a file named `config.toml` in `%APPDATA%\Veltro` (Windows) or `~/.config/veltro` (Linux). For example, these settings include two folders and skip an archive inside one of them.
 
 ```toml
 indexed_directories = ['C:\Tools', '%USERPROFILE%\Portable Apps']

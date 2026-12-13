@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install stable Rust for MSVC
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --component rustfmt,clippy --no-self-update
+      - name: Check formatting
+        run: cargo +stable fmt --all -- --check
+      - name: Lint
+        run: cargo +stable clippy --release --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo +stable test --release --locked
+      - name: Build Windows release binary
+        run: cargo +stable build --release --locked
+      - name: Package Windows artifacts
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target\release\veltro.exe dist\veltro.exe
+          $stage = "veltro-$env:TAG-x86_64-pc-windows-msvc"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item target\release\veltro.exe "$stage\veltro.exe"
+          Copy-Item LICENSE, README.md "$stage\"
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\$stage.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: dist/*
+
+  build-linux:
+    name: Build Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux graphics and font dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libwayland-dev \
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libvulkan-dev \
+            libasound2-dev
+      - name: Install stable Rust
+        run: rustup toolchain install stable-x86_64-unknown-linux-gnu --profile minimal --component rustfmt,clippy --no-self-update
+      - name: Check formatting
+        run: cargo +stable fmt --all -- --check
+      - name: Lint
+        run: cargo +stable clippy --release --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo +stable test --release --locked
+      - name: Build Linux release binary
+        run: cargo +stable build --release --locked
+      - name: Package Linux artifacts
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p dist
+          cp target/release/veltro dist/veltro-linux-x86_64
+          stage="veltro-${TAG}-x86_64-unknown-linux-gnu"
+          mkdir -p "$stage"
+          cp target/release/veltro "$stage/veltro"
+          cp LICENSE README.md "$stage/"
+          tar -czf "dist/${stage}.tar.gz" "$stage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: dist/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Generate SHA256 checksums
+        working-directory: release-files
+        run: sha256sum * > SHA256SUMS.txt
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cat <<'EOF' > notes.md
+          # Veltro 1.0.0
+
+          Keyboard-first application launcher for **Windows x64** and **Linux x64**, built with Rust and GPUI.
+
+          ## Downloads
+          - **Windows x64**: `veltro.exe` (standalone binary) or `veltro-v1.0.0-x86_64-pc-windows-msvc.zip`
+          - **Linux x64**: `veltro-linux-x86_64` (standalone binary) or `veltro-v1.0.0-x86_64-unknown-linux-gnu.tar.gz`
+          - **Checksums**: `SHA256SUMS.txt`
+
+          ## Highlights
+          - Sub-millisecond local fuzzy search across installed desktop apps and portable tools
+          - Native GPU-accelerated UI powered by GPUI (Direct3D 11 on Windows, Wayland/X11 + wgpu on Linux)
+          - Four built-in themes (Graphite, Midnight, Forest, Daylight), adjustable launcher width, and compact rows
+          - Zero telemetry, zero network requests, no shell execution of query input
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --clobber
+          else
+            gh release create "$TAG" release-files/* \
+              --title "Veltro $TAG" \
+              --notes-file notes.md
+          fi

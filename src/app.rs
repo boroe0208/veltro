@@ -1,9 +1,11 @@
+#[cfg(windows)]
 use std::rc::Rc;
 
 use gpui::{
     AppContext, Application, AsyncApp, Bounds, WindowBackgroundAppearance, WindowBounds,
     WindowKind, WindowOptions, px, size,
 };
+#[cfg(windows)]
 use gpui_platform_windows::WindowsPlatform;
 
 use crate::{
@@ -15,7 +17,10 @@ pub fn run() -> gpui::Result<()> {
     let Some(_instance) = platform::Instance::acquire()? else {
         return Ok(());
     };
+    #[cfg(windows)]
     let platform = Rc::new(WindowsPlatform::new(false)?);
+    #[cfg(target_os = "linux")]
+    let platform = gpui_platform_linux::current_platform(false);
     Application::with_platform(platform).run(|cx| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.spawn(async move |cx| {
@@ -45,8 +50,8 @@ async fn open(cx: &mut AsyncApp) -> gpui::Result<()> {
                 is_movable: false,
                 is_resizable: false,
                 is_minimizable: false,
-                focus: false,
-                show: false,
+                focus: cfg!(target_os = "linux"),
+                show: cfg!(target_os = "linux"),
                 ..Default::default()
             },
             move |window, cx| {

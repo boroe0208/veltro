@@ -10,6 +10,7 @@ use unicode_segmentation::UnicodeSegmentation;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
     File(PathBuf),
+    #[cfg_attr(not(windows), allow(dead_code))]
     AppsFolder(String),
 }
 
@@ -20,6 +21,7 @@ pub struct Application {
     pub description: String,
     pub aliases: Vec<String>,
     // Only used for showing the containing folder. Always launch the original link.
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub resolved: Option<PathBuf>,
 }
 
